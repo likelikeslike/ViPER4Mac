@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     if !initial.uid.isEmpty {
       ViPERState.shared.currentDeviceUID = initial.uid
       ViPERState.shared.currentDeviceName = initial.name
+      ViPERState.shared.ensureDeviceEntry(initial.uid, isHeadphone: initial.type == .headphone)
     }
     detector.start()
   }
