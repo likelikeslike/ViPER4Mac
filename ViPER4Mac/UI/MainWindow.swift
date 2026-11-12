@@ -337,7 +337,11 @@ struct PopoverContentView: View {
               .popover(
                 isPresented: Binding(
                   get: { showDeviceInfoUID == uid },
-                  set: { if !$0 { showDeviceInfoUID = nil } }
+                  set: {
+                    if !$0 {
+                      showDeviceInfoUID = nil
+                    }
+                  }
                 ),
                 arrowEdge: .bottom
               ) {
@@ -462,11 +466,17 @@ struct PopoverContentView: View {
   private static func timeAgo(ms: Int) -> String {
     guard ms > 0 else { return "" }
     let seconds = Int(Date().timeIntervalSince1970) - ms / 1000
-    if seconds < 60 { return "just now" }
+    if seconds < 60 {
+      return "just now"
+    }
     let minutes = seconds / 60
-    if minutes < 60 { return "\(minutes)m ago" }
+    if minutes < 60 {
+      return "\(minutes)m ago"
+    }
     let hours = minutes / 60
-    if hours < 24 { return "\(hours)h ago" }
+    if hours < 24 {
+      return "\(hours)h ago"
+    }
     let days = hours / 24
     return "\(days)d ago"
   }
@@ -1357,7 +1367,11 @@ struct PopoverContentView: View {
             "Delete this band?",
             isPresented: Binding(
               get: { dynEqBandToDelete != nil },
-              set: { if !$0 { dynEqBandToDelete = nil } }
+              set: {
+                if !$0 {
+                  dynEqBandToDelete = nil
+                }
+              }
             ),
             titleVisibility: .visible
           ) {

@@ -378,8 +378,12 @@ final class AudioEngine {
     guard isRunning else { return }
     let newDefault = getDefaultOutputDevice()
 
-    if newDefault == outputDeviceID { return }
-    if !hasOutputStreams(newDefault) { return }
+    if newDefault == outputDeviceID {
+      return
+    }
+    if !hasOutputStreams(newDefault) {
+      return
+    }
     if !isDeviceAlive(newDefault) {
       logger.info("Ignoring change to dead device: \(getDeviceName(newDefault))")
       return
@@ -541,7 +545,9 @@ final class AudioEngine {
     var isAlive: UInt32 = 0
     var dataSize = UInt32(MemoryLayout<UInt32>.size)
     let status = AudioObjectGetPropertyData(deviceID, &propAddr, 0, nil, &dataSize, &isAlive)
-    if status != noErr { return false }
+    if status != noErr {
+      return false
+    }
     return isAlive != 0
   }
 

@@ -115,6 +115,10 @@
 		7F84BD6530A588D000938AE8 /* CAllPassFilter.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F84BD5C30A588D000938AE8 /* CAllPassFilter.h */; };
 		7F84BD6630A588D000938AE8 /* QuadricTube.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F84BD5F30A588D000938AE8 /* QuadricTube.h */; };
 		7F84BD6730A588D000938AE8 /* WavReader.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F84BD6130A588D000938AE8 /* WavReader.h */; };
+		7F84BD7030A5933900938AE8 /* ViperParamsBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6D30A5933900938AE8 /* ViperParamsBuffer.swift */; };
+		7F84BD7130A5933900938AE8 /* ViperParamsLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6E30A5933900938AE8 /* ViperParamsLayout.swift */; };
+		7F84BD7230A5933900938AE8 /* ParaRanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6C30A5933900938AE8 /* ParaRanges.swift */; };
+		7F84BD7330A5933900938AE8 /* ViperParamsMarshal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6F30A5933900938AE8 /* ViperParamsMarshal.swift */; };
 		7F9471482FBCBF7600477DDB /* MultibandCompressor.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471432FBCBF7600477DDB /* MultibandCompressor.cpp */; };
 		7F9471492FBCBF7600477DDB /* StereoImager.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471472FBCBF7600477DDB /* StereoImager.cpp */; };
 		7F94714A2FBCBF7600477DDB /* LUFSTargeting.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471412FBCBF7600477DDB /* LUFSTargeting.cpp */; };
@@ -260,6 +264,10 @@
 		7F84BD5F30A588D000938AE8 /* QuadricTube.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = QuadricTube.h; sourceTree = "<group>"; };
 		7F84BD6030A588D000938AE8 /* QuadricTube.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = QuadricTube.cpp; sourceTree = "<group>"; };
 		7F84BD6130A588D000938AE8 /* WavReader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WavReader.h; sourceTree = "<group>"; };
+		7F84BD6C30A5933900938AE8 /* ParaRanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParaRanges.swift; sourceTree = "<group>"; };
+		7F84BD6D30A5933900938AE8 /* ViperParamsBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViperParamsBuffer.swift; sourceTree = "<group>"; };
+		7F84BD6E30A5933900938AE8 /* ViperParamsLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViperParamsLayout.swift; sourceTree = "<group>"; };
+		7F84BD6F30A5933900938AE8 /* ViperParamsMarshal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViperParamsMarshal.swift; sourceTree = "<group>"; };
 		7F94713E2FBCBF7600477DDB /* DynamicEQ.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DynamicEQ.h; sourceTree = "<group>"; };
 		7F94713F2FBCBF7600477DDB /* DynamicEQ.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DynamicEQ.cpp; sourceTree = "<group>"; };
 		7F9471402FBCBF7600477DDB /* LUFSTargeting.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LUFSTargeting.h; sourceTree = "<group>"; };
@@ -514,6 +522,10 @@
 		7F4FBC3E2F66E3BF002A6C68 /* Model */ = {
 			isa = PBXGroup;
 			children = (
+				7F84BD6C30A5933900938AE8 /* ParaRanges.swift */,
+				7F84BD6D30A5933900938AE8 /* ViperParamsBuffer.swift */,
+				7F84BD6E30A5933900938AE8 /* ViperParamsLayout.swift */,
+				7F84BD6F30A5933900938AE8 /* ViperParamsMarshal.swift */,
 				7FD060512F68579B00DA4E0E /* ViPERState.swift */,
 				7FD060402F684E1F00DA4E0E /* FileLogger.swift */,
 				7FD0604D2F68566100DA4E0E /* ProfileFileManager.swift */,
@@ -728,6 +740,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7F84BD7030A5933900938AE8 /* ViperParamsBuffer.swift in Sources */,
+				7F84BD7130A5933900938AE8 /* ViperParamsLayout.swift in Sources */,
+				7F84BD7230A5933900938AE8 /* ParaRanges.swift in Sources */,
+				7F84BD7330A5933900938AE8 /* ViperParamsMarshal.swift in Sources */,
 				7FD060502F68577700DA4E0E /* SafeSubscript.swift in Sources */,
 				7FD060652F69BA8100DA4E0E /* MainWindow.swift in Sources */,
 				7FD060662F69BA8100DA4E0E /* EqGraphView.swift in Sources */,

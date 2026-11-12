@@ -378,7 +378,9 @@ struct EqCurveGraph: View {
     .clipShape(RoundedRectangle(cornerRadius: 8))
     .contentShape(Rectangle())
     .onTapGesture {
-      if interactive { onTap?() }
+      if interactive {
+        onTap?()
+      }
     }
   }
 
@@ -485,7 +487,9 @@ private func buildSplinePath(points: [CGPoint]) -> Path {
   let n = points.count
   guard n > 0 else { return path }
   path.move(to: points[0])
-  if n == 1 { return path }
+  if n == 1 {
+    return path
+  }
   if n == 2 {
     path.addLine(to: points[1])
     return path
@@ -503,12 +507,16 @@ private func buildSplinePath(points: [CGPoint]) -> Path {
     var t1 = tension
     let isLocalMax = curr.y <= prev.y && curr.y <= next.y
     let isLocalMin = curr.y >= prev.y && curr.y >= next.y
-    if isLocalMax || isLocalMin { t1 = damping }
+    if isLocalMax || isLocalMin {
+      t1 = damping
+    }
 
     var t2 = tension
     let isNextLocalMax = next.y <= curr.y && next.y <= afterNext.y
     let isNextLocalMin = next.y >= curr.y && next.y >= afterNext.y
-    if isNextLocalMax || isNextLocalMin { t2 = damping }
+    if isNextLocalMax || isNextLocalMin {
+      t2 = damping
+    }
 
     let cp1x = curr.x + (next.x - prev.x) * t1
     let cp1y = curr.y + (next.y - prev.y) * t1

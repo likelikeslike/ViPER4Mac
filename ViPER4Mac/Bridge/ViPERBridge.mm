@@ -1,4 +1,5 @@
 #import "ViPERBridge.h"
+#include "ViPERParams.h"
 #include "viper/ViPER.h"
 #include <atomic>
 #include <cstring>
@@ -12,12 +13,12 @@
 #endif
 
 struct ViPERCommand {
-  enum Type : uint8_t { SET_PARAM, SET_PARAM_DATA, SET_SAMPLE_RATE };
+  enum Type : uint8_t {
+    APPLY_PARAMS,
+    SET_SAMPLE_RATE,
+  };
   Type type;
-  int param;
-  int v1, v2, v3, v4;
-  uint32_t arrSize;
-  uint8_t data[8192];
+  viper::ViPERParams params;
   uint32_t sampleRate;
 };
 
@@ -60,17 +61,12 @@ static constexpr size_t kMaxFrameCount = 4096;
   while (tail != head) {
     const auto &cmd = _commandQueue[tail];
     switch (cmd.type) {
-    case ViPERCommand::SET_PARAM:
-      _engine.DispatchCommand(cmd.param, cmd.v1, cmd.v2, cmd.v3, cmd.v4, 0, nullptr);
-      break;
-    case ViPERCommand::SET_PARAM_DATA:
-      _engine.DispatchCommand(
-          cmd.param, cmd.v1, cmd.v2, cmd.v3, cmd.v4, cmd.arrSize,
-          const_cast<signed char *>(reinterpret_cast<const signed char *>(cmd.data)));
+    case ViPERCommand::APPLY_PARAMS:
+      _engine.ApplyParams(cmd.params);
       break;
     case ViPERCommand::SET_SAMPLE_RATE:
       _engine.SetSamplingRate(cmd.sampleRate);
-      _engine.resetAllEffects();
+      _engine.ResetAllEffects();
       break;
     }
     tail = (tail + 1) % kCommandQueueSize;
@@ -86,53 +82,8 @@ static constexpr size_t kMaxFrameCount = 4096;
     _processBuffer.resize(sampleCount);
   }
   memcpy(_processBuffer.data(), buffer, sampleCount * sizeof(float));
-  _engine.process(_processBuffer, frameCount);
+  _engine.Process(_processBuffer, frameCount);
   memcpy(buffer, _processBuffer.data(), sampleCount * sizeof(float));
-}
-
-- (void)setParameter:(int)param
-              value1:(int)v1
-              value2:(int)v2
-              value3:(int)v3
-              value4:(int)v4 {
-  ViPERCommand cmd{};
-  cmd.type = ViPERCommand::SET_PARAM;
-  cmd.param = param;
-  cmd.v1 = v1;
-  cmd.v2 = v2;
-  cmd.v3 = v3;
-  cmd.v4 = v4;
-  [self enqueueCommand:cmd];
-}
-
-- (void)setParameterWithData:(int)param data:(NSData *)data {
-  ViPERCommand cmd{};
-  cmd.type = ViPERCommand::SET_PARAM_DATA;
-  cmd.param = param;
-
-  if (data.length == 8192) {
-    const uint8_t *bytes = static_cast<const uint8_t *>(data.bytes);
-    cmd.v1 = *reinterpret_cast<const int *>(bytes);
-    cmd.arrSize = *reinterpret_cast<const uint32_t *>(bytes + sizeof(int));
-    size_t payloadOffset = sizeof(int) + sizeof(uint32_t);
-    size_t copyLen = data.length - payloadOffset;
-    if (copyLen > sizeof(cmd.data)) copyLen = sizeof(cmd.data);
-    memcpy(cmd.data, bytes + payloadOffset, copyLen);
-  } else if (data.length == 256 || data.length == 1024) {
-    const uint8_t *bytes = static_cast<const uint8_t *>(data.bytes);
-    cmd.arrSize = *reinterpret_cast<const uint32_t *>(bytes);
-    size_t payloadOffset = sizeof(uint32_t);
-    size_t copyLen = data.length - payloadOffset;
-    if (copyLen > sizeof(cmd.data)) copyLen = sizeof(cmd.data);
-    memcpy(cmd.data, bytes + payloadOffset, copyLen);
-  } else {
-    cmd.arrSize = (uint32_t)data.length;
-    size_t copyLen = data.length;
-    if (copyLen > sizeof(cmd.data)) copyLen = sizeof(cmd.data);
-    memcpy(cmd.data, data.bytes, copyLen);
-  }
-
-  [self enqueueCommand:cmd];
 }
 
 - (void)setSamplingRate:(uint32_t)rate {
@@ -156,6 +107,47 @@ static constexpr size_t kMaxFrameCount = 4096;
 
 - (uint32_t)getVersionCode {
   return VIPER_VERSION_CODE;
+}
+
+#pragma mark - Wave B typed dispatch
+
+- (NSUInteger)viperParamsSize {
+  return sizeof(viper::ViPERParams);
+}
+
+- (void)applyParams:(NSData *)data {
+  if (data.length != sizeof(viper::ViPERParams)) {
+    NSLog(@"applyParams: size mismatch (%lu got, %zu expected) — Swift "
+          @"layout drift?",
+          (unsigned long)data.length, sizeof(viper::ViPERParams));
+    return;
+  }
+  ViPERCommand cmd{};
+  cmd.type = ViPERCommand::APPLY_PARAMS;
+  std::memcpy(&cmd.params, data.bytes, sizeof(viper::ViPERParams));
+  [self enqueueCommand:cmd];
+}
+
+- (uint32_t)loadConvolverKernel:(const float *)samples
+                     frameCount:(uint32_t)frameCount
+                       channels:(uint32_t)channels
+                       kernelId:(uint32_t)kernelId {
+  auto resolvedId =
+      _engine.LoadConvolverKernel(samples, frameCount, channels, kernelId);
+  return resolvedId.has_value() ? *resolvedId : 0;
+}
+
+- (void)unloadConvolverKernel {
+  _engine.UnloadConvolverKernel();
+}
+
+- (BOOL)loadDdcCoefficients:(const float * _Nullable)sec44100
+                    sec48000:(const float * _Nullable)sec48000
+                sectionCount:(uint32_t)sectionCount {
+  auto *p44 = reinterpret_cast<const viper::BiquadSection *>(sec44100);
+  auto *p48 = reinterpret_cast<const viper::BiquadSection *>(sec48000);
+  _engine.LoadDdcCoefficients(p44, p48, sectionCount);
+  return YES;
 }
 
 @end

@@ -6,9 +6,20 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (instancetype)init;
 - (void)processAudio:(float *)buffer frameCount:(uint32_t)frameCount;
-- (void)setParameter:(int)param value1:(int)v1 value2:(int)v2
-               value3:(int)v3 value4:(int)v4;
-- (void)setParameterWithData:(int)param data:(NSData *)data;
+
+- (void)applyParams:(NSData *)data;
+- (NSUInteger)viperParamsSize;
+
+- (uint32_t)loadConvolverKernel:(const float *)samples
+                     frameCount:(uint32_t)frameCount
+                       channels:(uint32_t)channels
+                       kernelId:(uint32_t)kernelId;
+- (void)unloadConvolverKernel;
+
+- (BOOL)loadDdcCoefficients:(const float * _Nullable)sec44100
+                    sec48000:(const float * _Nullable)sec48000
+                sectionCount:(uint32_t)sectionCount;
+
 - (void)setSamplingRate:(uint32_t)rate;
 - (uint32_t)getSamplingRate;
 - (uint64_t)getProcessedFrames;
