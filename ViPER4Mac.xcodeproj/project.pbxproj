@@ -37,7 +37,6 @@
 		7F4FBB6D2F66D447002A6C68 /* Subwoofer.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB402F66D447002A6C68 /* Subwoofer.h */; };
 		7F4FBB6E2F66D447002A6C68 /* Cure.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBAEA2F66D447002A6C68 /* Cure.h */; };
 		7F4FBB6F2F66D447002A6C68 /* IIR_NOrder_BW_LH.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB2C2F66D447002A6C68 /* IIR_NOrder_BW_LH.h */; };
-		7F4FBB702F66D447002A6C68 /* WaveReader.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB462F66D447002A6C68 /* WaveReader.h */; };
 		7F4FBB712F66D447002A6C68 /* DynamicBass.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB1E2F66D447002A6C68 /* DynamicBass.h */; };
 		7F4FBB722F66D447002A6C68 /* NoiseSharpening.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB322F66D447002A6C68 /* NoiseSharpening.h */; };
 		7F4FBB732F66D447002A6C68 /* Polyphase.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB3C2F66D447002A6C68 /* Polyphase.h */; };
@@ -47,7 +46,6 @@
 		7F4FBB772F66D447002A6C68 /* HiFi.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB242F66D447002A6C68 /* HiFi.h */; };
 		7F4FBB782F66D447002A6C68 /* ColorfulMusic.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBAE62F66D447002A6C68 /* ColorfulMusic.h */; };
 		7F4FBB792F66D447002A6C68 /* Reverberation.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBAF62F66D447002A6C68 /* Reverberation.h */; };
-		7F4FBB7A2F66D447002A6C68 /* CAllpassFilter.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB142F66D447002A6C68 /* CAllpassFilter.h */; };
 		7F4FBB7B2F66D447002A6C68 /* SpectrumExtend.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBAFC2F66D447002A6C68 /* SpectrumExtend.h */; };
 		7F4FBB7C2F66D447002A6C68 /* FIR.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB202F66D447002A6C68 /* FIR.h */; };
 		7F4FBB7D2F66D447002A6C68 /* MultiBiquad.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F4FBB302F66D447002A6C68 /* MultiBiquad.h */; };
@@ -99,7 +97,6 @@
 		7F4FBBAB2F66D447002A6C68 /* ViPER.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBB4A2F66D447002A6C68 /* ViPER.cpp */; };
 		7F4FBBAC2F66D447002A6C68 /* DiffSurround.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBAED2F66D447002A6C68 /* DiffSurround.cpp */; };
 		7F4FBBAD2F66D447002A6C68 /* HighShelf.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBB272F66D447002A6C68 /* HighShelf.cpp */; };
-		7F4FBBAE2F66D447002A6C68 /* CAllpassFilter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBB152F66D447002A6C68 /* CAllpassFilter.cpp */; };
 		7F4FBBAF2F66D447002A6C68 /* CCombFilter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBB172F66D447002A6C68 /* CCombFilter.cpp */; };
 		7F4FBBB02F66D447002A6C68 /* PConvSingle.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBB372F66D447002A6C68 /* PConvSingle.cpp */; };
 		7F4FBBB12F66D447002A6C68 /* SpectrumExtend.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBAFD2F66D447002A6C68 /* SpectrumExtend.cpp */; };
@@ -112,6 +109,12 @@
 		7F4FBBB82F66D447002A6C68 /* Biquad.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBB132F66D447002A6C68 /* Biquad.cpp */; };
 		7F4FBC3B2F66E33B002A6C68 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7F4FBC382F66E33B002A6C68 /* Assets.xcassets */; };
 		7F4FBC3C2F66E33B002A6C68 /* ViPER4MacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F4FBC362F66E33B002A6C68 /* ViPER4MacApp.swift */; };
+		7F84BD6230A588D000938AE8 /* QuadricTube.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6030A588D000938AE8 /* QuadricTube.cpp */; };
+		7F84BD6330A588D000938AE8 /* CAllPassFilter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD5D30A588D000938AE8 /* CAllPassFilter.cpp */; };
+		7F84BD6430A588D000938AE8 /* Crc32.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F84BD5E30A588D000938AE8 /* Crc32.h */; };
+		7F84BD6530A588D000938AE8 /* CAllPassFilter.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F84BD5C30A588D000938AE8 /* CAllPassFilter.h */; };
+		7F84BD6630A588D000938AE8 /* QuadricTube.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F84BD5F30A588D000938AE8 /* QuadricTube.h */; };
+		7F84BD6730A588D000938AE8 /* WavReader.h in Headers */ = {isa = PBXBuildFile; fileRef = 7F84BD6130A588D000938AE8 /* WavReader.h */; };
 		7F9471482FBCBF7600477DDB /* MultibandCompressor.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471432FBCBF7600477DDB /* MultibandCompressor.cpp */; };
 		7F9471492FBCBF7600477DDB /* StereoImager.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471472FBCBF7600477DDB /* StereoImager.cpp */; };
 		7F94714A2FBCBF7600477DDB /* LUFSTargeting.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471412FBCBF7600477DDB /* LUFSTargeting.cpp */; };
@@ -198,8 +201,6 @@
 		7F4FBB112F66D447002A6C68 /* AdaptiveBuffer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AdaptiveBuffer.cpp; sourceTree = "<group>"; };
 		7F4FBB122F66D447002A6C68 /* Biquad.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Biquad.h; sourceTree = "<group>"; };
 		7F4FBB132F66D447002A6C68 /* Biquad.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Biquad.cpp; sourceTree = "<group>"; };
-		7F4FBB142F66D447002A6C68 /* CAllpassFilter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAllpassFilter.h; sourceTree = "<group>"; };
-		7F4FBB152F66D447002A6C68 /* CAllpassFilter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CAllpassFilter.cpp; sourceTree = "<group>"; };
 		7F4FBB162F66D447002A6C68 /* CCombFilter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CCombFilter.h; sourceTree = "<group>"; };
 		7F4FBB172F66D447002A6C68 /* CCombFilter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CCombFilter.cpp; sourceTree = "<group>"; };
 		7F4FBB182F66D447002A6C68 /* CRevModel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CRevModel.h; sourceTree = "<group>"; };
@@ -248,12 +249,17 @@
 		7F4FBB432F66D447002A6C68 /* TimeConstDelay.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TimeConstDelay.cpp; sourceTree = "<group>"; };
 		7F4FBB442F66D447002A6C68 /* WaveBuffer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WaveBuffer.h; sourceTree = "<group>"; };
 		7F4FBB452F66D447002A6C68 /* WaveBuffer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WaveBuffer.cpp; sourceTree = "<group>"; };
-		7F4FBB462F66D447002A6C68 /* WaveReader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WaveReader.h; sourceTree = "<group>"; };
 		7F4FBB482F66D447002A6C68 /* constants.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = constants.h; sourceTree = "<group>"; };
 		7F4FBB492F66D447002A6C68 /* ViPER.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ViPER.h; sourceTree = "<group>"; };
 		7F4FBB4A2F66D447002A6C68 /* ViPER.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ViPER.cpp; sourceTree = "<group>"; };
 		7F4FBC362F66E33B002A6C68 /* ViPER4MacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViPER4MacApp.swift; sourceTree = "<group>"; };
 		7F4FBC382F66E33B002A6C68 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7F84BD5C30A588D000938AE8 /* CAllPassFilter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAllPassFilter.h; sourceTree = "<group>"; };
+		7F84BD5D30A588D000938AE8 /* CAllPassFilter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CAllPassFilter.cpp; sourceTree = "<group>"; };
+		7F84BD5E30A588D000938AE8 /* Crc32.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Crc32.h; sourceTree = "<group>"; };
+		7F84BD5F30A588D000938AE8 /* QuadricTube.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = QuadricTube.h; sourceTree = "<group>"; };
+		7F84BD6030A588D000938AE8 /* QuadricTube.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = QuadricTube.cpp; sourceTree = "<group>"; };
+		7F84BD6130A588D000938AE8 /* WavReader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WavReader.h; sourceTree = "<group>"; };
 		7F94713E2FBCBF7600477DDB /* DynamicEQ.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DynamicEQ.h; sourceTree = "<group>"; };
 		7F94713F2FBCBF7600477DDB /* DynamicEQ.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DynamicEQ.cpp; sourceTree = "<group>"; };
 		7F9471402FBCBF7600477DDB /* LUFSTargeting.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LUFSTargeting.h; sourceTree = "<group>"; };
@@ -389,12 +395,16 @@
 		7F4FBB472F66D447002A6C68 /* utils */ = {
 			isa = PBXGroup;
 			children = (
+				7F84BD5C30A588D000938AE8 /* CAllPassFilter.h */,
+				7F84BD5D30A588D000938AE8 /* CAllPassFilter.cpp */,
+				7F84BD5E30A588D000938AE8 /* Crc32.h */,
+				7F84BD5F30A588D000938AE8 /* QuadricTube.h */,
+				7F84BD6030A588D000938AE8 /* QuadricTube.cpp */,
+				7F84BD6130A588D000938AE8 /* WavReader.h */,
 				7F4FBB102F66D447002A6C68 /* AdaptiveBuffer.h */,
 				7F4FBB112F66D447002A6C68 /* AdaptiveBuffer.cpp */,
 				7F4FBB122F66D447002A6C68 /* Biquad.h */,
 				7F4FBB132F66D447002A6C68 /* Biquad.cpp */,
-				7F4FBB142F66D447002A6C68 /* CAllpassFilter.h */,
-				7F4FBB152F66D447002A6C68 /* CAllpassFilter.cpp */,
 				7F4FBB162F66D447002A6C68 /* CCombFilter.h */,
 				7F4FBB172F66D447002A6C68 /* CCombFilter.cpp */,
 				7F4FBB182F66D447002A6C68 /* CRevModel.h */,
@@ -443,7 +453,6 @@
 				7F4FBB432F66D447002A6C68 /* TimeConstDelay.cpp */,
 				7F4FBB442F66D447002A6C68 /* WaveBuffer.h */,
 				7F4FBB452F66D447002A6C68 /* WaveBuffer.cpp */,
-				7F4FBB462F66D447002A6C68 /* WaveReader.h */,
 			);
 			path = utils;
 			sourceTree = "<group>";
@@ -558,6 +567,10 @@
 				7F4FBB522F66D447002A6C68 /* ViPERParams.h in Headers */,
 				7F4FBB532F66D447002A6C68 /* HighShelf.h in Headers */,
 				7F4FBB542F66D447002A6C68 /* VHE_L3.h in Headers */,
+				7F84BD6430A588D000938AE8 /* Crc32.h in Headers */,
+				7F84BD6530A588D000938AE8 /* CAllPassFilter.h in Headers */,
+				7F84BD6630A588D000938AE8 /* QuadricTube.h in Headers */,
+				7F84BD6730A588D000938AE8 /* WavReader.h in Headers */,
 				7F4FBB552F66D447002A6C68 /* DepthSurround.h in Headers */,
 				7F4FBB562F66D447002A6C68 /* Convolver.h in Headers */,
 				7F4FBB572F66D447002A6C68 /* VHE_L1.h in Headers */,
@@ -590,7 +603,6 @@
 				7F4FBB6D2F66D447002A6C68 /* Subwoofer.h in Headers */,
 				7F4FBB6E2F66D447002A6C68 /* Cure.h in Headers */,
 				7F4FBB6F2F66D447002A6C68 /* IIR_NOrder_BW_LH.h in Headers */,
-				7F4FBB702F66D447002A6C68 /* WaveReader.h in Headers */,
 				7F4FBB712F66D447002A6C68 /* DynamicBass.h in Headers */,
 				7F4FBB722F66D447002A6C68 /* NoiseSharpening.h in Headers */,
 				7F4FBB732F66D447002A6C68 /* Polyphase.h in Headers */,
@@ -600,7 +612,6 @@
 				7F4FBB772F66D447002A6C68 /* HiFi.h in Headers */,
 				7F4FBB782F66D447002A6C68 /* ColorfulMusic.h in Headers */,
 				7F4FBB792F66D447002A6C68 /* Reverberation.h in Headers */,
-				7F4FBB7A2F66D447002A6C68 /* CAllpassFilter.h in Headers */,
 				7F4FBB7B2F66D447002A6C68 /* SpectrumExtend.h in Headers */,
 				7F4FBB7C2F66D447002A6C68 /* FIR.h in Headers */,
 				7F4FBB7D2F66D447002A6C68 /* MultiBiquad.h in Headers */,
@@ -772,11 +783,12 @@
 				7F4FBBA72F66D447002A6C68 /* FIR.cpp in Sources */,
 				7F4FBBA82F66D447002A6C68 /* NoiseSharpening.cpp in Sources */,
 				7F4FBBA92F66D447002A6C68 /* ColorfulMusic.cpp in Sources */,
+				7F84BD6230A588D000938AE8 /* QuadricTube.cpp in Sources */,
+				7F84BD6330A588D000938AE8 /* CAllPassFilter.cpp in Sources */,
 				7F4FBBAA2F66D447002A6C68 /* HiFi.cpp in Sources */,
 				7F4FBBAB2F66D447002A6C68 /* ViPER.cpp in Sources */,
 				7F4FBBAC2F66D447002A6C68 /* DiffSurround.cpp in Sources */,
 				7F4FBBAD2F66D447002A6C68 /* HighShelf.cpp in Sources */,
-				7F4FBBAE2F66D447002A6C68 /* CAllpassFilter.cpp in Sources */,
 				7F4FBBAF2F66D447002A6C68 /* CCombFilter.cpp in Sources */,
 				7F4FBBB02F66D447002A6C68 /* PConvSingle.cpp in Sources */,
 				7F4FBBB12F66D447002A6C68 /* SpectrumExtend.cpp in Sources */,
