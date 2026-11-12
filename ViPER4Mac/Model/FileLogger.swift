@@ -6,6 +6,7 @@ final class FileLogger {
   private let queue = DispatchQueue(label: "com.viper4mac.filelogger", qos: .utility)
   private var fileHandle: FileHandle?
   private let maxFileSize: UInt64 = 2 * 1024 * 1024
+  private var bytesWrittenSinceOpen: UInt64 = 0
   private let logURL: URL
   private let dateFormatter: DateFormatter = {
     let f = DateFormatter()
@@ -28,13 +29,17 @@ final class FileLogger {
     }
     fileHandle = try? FileHandle(forWritingTo: logURL)
     fileHandle?.seekToEndOfFile()
+    if let attrs = try? FileManager.default.attributesOfItem(atPath: logURL.path),
+       let size = attrs[.size] as? UInt64
+    {
+      bytesWrittenSinceOpen = size
+    } else {
+      bytesWrittenSinceOpen = 0
+    }
   }
 
   private func rotateIfNeeded() {
-    guard let attrs = try? FileManager.default.attributesOfItem(atPath: logURL.path),
-          let size = attrs[.size] as? UInt64,
-          size > maxFileSize
-    else { return }
+    guard bytesWrittenSinceOpen > maxFileSize else { return }
     fileHandle?.closeFile()
     let oldURL = logURL.deletingLastPathComponent().appendingPathComponent("viper.old.log")
     try? FileManager.default.removeItem(at: oldURL)
@@ -47,6 +52,7 @@ final class FileLogger {
       guard let self, let data = text.data(using: .utf8) else { return }
       self.rotateIfNeeded()
       self.fileHandle?.write(data)
+      self.bytesWrittenSinceOpen &+= UInt64(data.count)
     }
   }
 

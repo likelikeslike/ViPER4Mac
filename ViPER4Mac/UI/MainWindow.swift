@@ -11,8 +11,108 @@ extension Color {
   static let viperSurface = Color(red: 0.11, green: 0.11, blue: 0.12)
 }
 
+struct ViperVShape: Shape {
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    let sx = rect.width / 48.0
+    let sy = rect.height / 48.0
+    let ox: CGFloat = 4.0 * sx
+    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+      CGPoint(x: ox + x * sx, y: y * sy)
+    }
+    path.move(to: p(35.56, 8))
+    path.addLine(to: p(27.41, 27.72))
+    path.addLine(to: p(19.29, 8.01))
+    path.addLine(to: p(19.27, 8.03))
+    path.addLine(to: p(8.0, 8.03))
+    path.addLine(to: p(24.09, 44.01))
+    path.addLine(to: p(40.0, 8.04))
+    path.closeSubpath()
+    return path
+  }
+}
+
+struct DisplayMap {
+  let unit: String
+  let decimals: Int
+  let toDisplay: (Double) -> Double
+  let fromDisplay: (Double) -> Double
+
+  static func identity(unit: String = "", decimals: Int = 0) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { Double($0) },
+      fromDisplay: { $0 }
+    )
+  }
+
+  static func scaled(_ divisor: Double, unit: String = "", decimals: Int = 1) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { Double($0) / divisor },
+      fromDisplay: { $0 * divisor }
+    )
+  }
+
+  static func scaledMul(_ divisor: Double, _ factor: Double, unit: String = "", decimals: Int = 1) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { Double($0) / divisor * factor },
+      fromDisplay: { $0 / factor * divisor }
+    )
+  }
+
+  static func offset(_ offset: Double, unit: String = "", decimals: Int = 0) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { Double($0 + offset) },
+      fromDisplay: { $0 - offset }
+    )
+  }
+
+  static func logGainDb(unit: String = "dB", decimals: Int = 1) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { $0 > 0 ? 20.0 * log10($0) : -99.9 },
+      fromDisplay: { pow(10.0, $0 / 20.0) }
+    )
+  }
+
+  static func compressorDb(unit: String = "dB", decimals: Int = 1) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { Double(ViperUnits.compressorRawToDb(Float($0))) },
+      fromDisplay: { Double(ViperUnits.compressorDbToRaw(Float($0))) }
+    )
+  }
+
+  static func compressorMs(unit: String = "ms", decimals: Int = 0) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { Double(ViperUnits.compressorSecondsToMs(Float($0))) },
+      fromDisplay: { Double(ViperUnits.compressorMsToSeconds(Float($0))) }
+    )
+  }
+
+  static func compressorRatio(decimals: Int = 1) -> DisplayMap {
+    DisplayMap(
+      unit: "", decimals: decimals,
+      toDisplay: { Double(ViperUnits.compressorRawToRatio(Float($0))) },
+      fromDisplay: { Double(ViperUnits.compressorRatioToRaw(Float($0))) }
+    )
+  }
+
+  static func compressorAdapt(unit: String = "%", decimals: Int = 0) -> DisplayMap {
+    DisplayMap(
+      unit: unit, decimals: decimals,
+      toDisplay: { Double(ViperUnits.compressorSecondsToAdaptAmount(Float($0)) * 100.0) },
+      fromDisplay: { Double(ViperUnits.compressorAdaptAmountToSeconds(Float($0) / 100.0)) }
+    )
+  }
+}
+
 struct PopoverContentView: View {
-  @ObservedObject private var state = ViPERState.shared
+  @Bindable private var state = ViPERState.shared
 
   @State private var expandedSections: Set<String> = []
   @State private var presetName: String = ""
@@ -111,8 +211,9 @@ struct PopoverContentView: View {
   private var headerSection: some View {
     VStack(spacing: 8) {
       HStack {
-        Image(systemName: "waveform.path.ecg.rectangle")
-          .foregroundStyle(Color.viperAccent)
+        ViperVShape()
+          .fill(Color.viperAccent)
+          .frame(width: 18, height: 18)
         Text("ViPER4Mac")
           .font(.headline)
           .fontWeight(.bold)
@@ -136,12 +237,6 @@ struct PopoverContentView: View {
           .labelsHidden()
           .tint(.viperPurple)
       }
-      Picker("", selection: $state.fxType) {
-        Text("Headphone").tag(ViPERState.FXType.headphone)
-        Text("Speaker").tag(ViPERState.FXType.speaker)
-      }
-      .pickerStyle(.segmented)
-      .tint(.viperPurple)
     }
   }
 
@@ -150,6 +245,10 @@ struct PopoverContentView: View {
   @State private var showPresets = false
   @State private var renamingPreset: String? = nil
   @State private var presetRenameText: String = ""
+  @State private var updatingPreset: String? = nil
+  @State private var loadingPreset: String? = nil
+  @State private var deletingPreset: String? = nil
+  @State private var showPresetInfoName: String? = nil
 
   private var presetSection: some View {
     VStack(spacing: 4) {
@@ -198,8 +297,10 @@ struct PopoverContentView: View {
           }
 
           ForEach(state.presetFiles, id: \.self) { name in
+            let info = state.presetInfo(name)
+
             HStack(spacing: 6) {
-              Image(systemName: state.presetIsHeadphone(name) ? "headphones" : "speaker.fill")
+              Image(systemName: "doc.text.fill")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
               Text(name)
@@ -207,27 +308,28 @@ struct PopoverContentView: View {
                 .lineLimit(1)
               Spacer()
               Button {
-                presetRenameText = name
-                renamingPreset = name
+                showPresetInfoName = showPresetInfoName == name ? nil : name
               } label: {
-                Image(systemName: "pencil")
+                Image(systemName: "info.circle")
                   .font(.caption2)
+                  .foregroundStyle(.secondary)
               }
               .buttonStyle(.borderless)
-              .help("Rename")
-              Button { state.loadPreset(name: name) } label: {
-                Image(systemName: "arrow.down.circle")
-                  .font(.caption2)
+              .popover(
+                isPresented: Binding(
+                  get: { showPresetInfoName == name },
+                  set: {
+                    if !$0 {
+                      showPresetInfoName = nil
+                    }
+                  }
+                ),
+                arrowEdge: .bottom
+              ) {
+                if let info {
+                  presetInfoPopover(info)
+                }
               }
-              .buttonStyle(.borderless)
-              .help("Load")
-              Button { state.deletePreset(name: name) } label: {
-                Image(systemName: "trash")
-                  .font(.caption2)
-                  .foregroundStyle(.red)
-              }
-              .buttonStyle(.borderless)
-              .help("Delete")
             }
           }
 
@@ -256,6 +358,7 @@ struct PopoverContentView: View {
             let trimmed = presetRenameText.trimmingCharacters(in: .whitespaces)
             if !trimmed.isEmpty && trimmed != item.id {
               state.renamePreset(oldName: item.id, newName: trimmed)
+              showPresetInfoName = trimmed
             }
             renamingPreset = nil
           }
@@ -266,12 +369,129 @@ struct PopoverContentView: View {
       .padding(20)
       .frame(width: 280)
     }
+    .confirmationDialog(
+      "Update Preset",
+      isPresented: Binding(
+        get: { updatingPreset != nil },
+        set: {
+          if !$0 {
+            updatingPreset = nil
+          }
+        }
+      ),
+      titleVisibility: .visible,
+      presenting: updatingPreset
+    ) { name in
+      Button("Update") { state.savePreset(name: name) }
+      Button("Cancel", role: .cancel) {}
+    } message: { name in
+      Text("Overwrite \"\(name)\" with the current settings?")
+    }
+    .confirmationDialog(
+      "Load Preset",
+      isPresented: Binding(
+        get: { loadingPreset != nil },
+        set: {
+          if !$0 {
+            loadingPreset = nil
+          }
+        }
+      ),
+      titleVisibility: .visible,
+      presenting: loadingPreset
+    ) { name in
+      Button("Load") { state.loadPreset(name: name) }
+      Button("Cancel", role: .cancel) {}
+    } message: { name in
+      Text("Load \"\(name)\" and replace the current settings?")
+    }
+    .confirmationDialog(
+      "Delete Preset",
+      isPresented: Binding(
+        get: { deletingPreset != nil },
+        set: {
+          if !$0 {
+            deletingPreset = nil
+          }
+        }
+      ),
+      titleVisibility: .visible,
+      presenting: deletingPreset
+    ) { name in
+      Button("Delete", role: .destructive) {
+        state.deletePreset(name: name)
+        if showPresetInfoName == name {
+          showPresetInfoName = nil
+        }
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { name in
+      Text("Delete preset \"\(name)\"?")
+    }
+  }
+
+  private func presetInfoPopover(_ info: PresetInfo) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Text(info.name)
+          .font(.subheadline)
+          .fontWeight(.semibold)
+          .foregroundStyle(Color.viperAccent)
+        Button {
+          presetRenameText = info.name
+          renamingPreset = info.name
+        } label: {
+          Image(systemName: "pencil")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.borderless)
+        .help("Rename")
+      }
+
+      statusRow(Text("Created"), value: Text(Self.formatDate(ms: Int(info.createdAt))))
+      statusRow(Text("Updated"), value: Text(Self.formatDate(ms: Int(info.updatedAt))))
+
+      Divider()
+
+      HStack(spacing: 12) {
+        Button { loadingPreset = info.name } label: {
+          Label("Load", systemImage: "arrow.down.circle")
+            .font(.caption)
+            .foregroundStyle(Color.viperPurple)
+        }
+        .buttonStyle(.borderless)
+        Button { updatingPreset = info.name } label: {
+          Label("Update", systemImage: "arrow.clockwise")
+            .font(.caption)
+            .foregroundStyle(Color.viperPurple)
+        }
+        .buttonStyle(.borderless)
+        Button { state.revealPreset(name: info.name) } label: {
+          Label("Reveal", systemImage: "folder")
+            .font(.caption)
+            .foregroundStyle(Color.viperPurple)
+        }
+        .buttonStyle(.borderless)
+        Button { deletingPreset = info.name } label: {
+          Label("Delete", systemImage: "trash")
+            .font(.caption)
+            .foregroundStyle(.red)
+        }
+        .buttonStyle(.borderless)
+      }
+    }
+    .padding(12)
+    .frame(width: 280)
   }
 
   // MARK: - Devices
 
   @State private var renamingDeviceUID: String? = nil
   @State private var deviceRenameText: String = ""
+  @State private var updatingDeviceUID: String? = nil
+  @State private var loadingDeviceUID: String? = nil
+  @State private var deletingDeviceUID: String? = nil
 
   private var devicesSection: some View {
     VStack(spacing: 4) {
@@ -295,13 +515,11 @@ struct PopoverContentView: View {
 
       if showDevices {
         VStack(spacing: 4) {
-          ForEach(
-            Array(state.deviceProfileList.enumerated()), id: \.offset
-          ) { _, profile in
-            let uid = profile["deviceUID"] as? String ?? ""
-            let name = profile["deviceName"] as? String ?? "Unknown"
-            let isHp = profile["isHeadphone"] as? Bool ?? true
-            let lastMs = profile["lastConnected"] as? Int ?? 0
+          ForEach(state.deviceProfiles) { profile in
+            let uid = profile.uid
+            let name = profile.name
+            let isHp = profile.isHeadphone
+            let lastMs = profile.lastConnected
             let isActive = uid == state.currentDeviceUID
             let isBuiltIn = uid == "speaker" || uid.contains("BuiltIn")
 
@@ -418,28 +636,25 @@ struct PopoverContentView: View {
 
       HStack(spacing: 12) {
         Button {
-          state.loadDevicePreset(uid)
-          showDeviceInfoUID = nil
+          loadingDeviceUID = uid
         } label: {
           Label("Load", systemImage: "arrow.down.circle")
             .font(.caption)
-            .foregroundStyle(Color.viperAccent.opacity(0.85))
+            .foregroundStyle(Color.viperPurple)
         }
         .buttonStyle(.borderless)
 
         Button {
-          state.saveDevicePreset(uid)
-          showDeviceInfoUID = nil
+          updatingDeviceUID = uid
         } label: {
           Label("Update", systemImage: "arrow.clockwise")
             .font(.caption)
-            .foregroundStyle(Color.viperAccent.opacity(0.85))
+            .foregroundStyle(Color.viperPurple)
         }
         .buttonStyle(.borderless)
 
         Button {
-          state.deleteDeviceProfile(uid)
-          showDeviceInfoUID = nil
+          deletingDeviceUID = uid
         } label: {
           Label("Delete", systemImage: "trash")
             .font(.caption)
@@ -451,6 +666,69 @@ struct PopoverContentView: View {
     }
     .padding(12)
     .frame(width: 280)
+    .confirmationDialog(
+      "Update Device Profile",
+      isPresented: Binding(
+        get: { updatingDeviceUID != nil },
+        set: {
+          if !$0 {
+            updatingDeviceUID = nil
+          }
+        }
+      ),
+      titleVisibility: .visible,
+      presenting: updatingDeviceUID
+    ) { uid in
+      Button("Update") {
+        state.saveDevicePreset(uid)
+        showDeviceInfoUID = nil
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { _ in
+      Text("Overwrite \"\(name)\" with the current settings?")
+    }
+    .confirmationDialog(
+      "Load Device Profile",
+      isPresented: Binding(
+        get: { loadingDeviceUID != nil },
+        set: {
+          if !$0 {
+            loadingDeviceUID = nil
+          }
+        }
+      ),
+      titleVisibility: .visible,
+      presenting: loadingDeviceUID
+    ) { uid in
+      Button("Load") {
+        state.loadDevicePreset(uid)
+        showDeviceInfoUID = nil
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { _ in
+      Text("Load \"\(name)\" and replace the current settings?")
+    }
+    .confirmationDialog(
+      "Delete Device Profile",
+      isPresented: Binding(
+        get: { deletingDeviceUID != nil },
+        set: {
+          if !$0 {
+            deletingDeviceUID = nil
+          }
+        }
+      ),
+      titleVisibility: .visible,
+      presenting: deletingDeviceUID
+    ) { uid in
+      Button("Delete", role: .destructive) {
+        state.deleteDeviceProfile(uid)
+        showDeviceInfoUID = nil
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { _ in
+      Text("Delete \"\(name)\"?")
+    }
   }
 
   private static func formatDate(ms: Int) -> String {
@@ -486,24 +764,21 @@ struct PopoverContentView: View {
   private var outputSection: some View {
     VStack(spacing: 6) {
       paramSlider(
-        Text("Output Gain"), intValue: $state.outputVolume, range: 1 ... 200,
-        displayFn: { v in
-          let db = v > 0 ? 20.0 * log10(Double(v) / 100.0) : -99.9
-          return String(format: "%.1fdB", db)
-        }
+        Text("Output Gain"), floatValue: $state.outputVolume, range: 0.01 ... 2.0,
+        displayFn: { String(format: "%.1f dB", ViperUnits.scaleToDb($0)) },
+        edit: .logGainDb()
       )
 
       paramSlider(
-        Text("Output Pan"), intValue: $state.channelPan, range: -100 ... 100,
-        displayFn: { v in "\(50 - v / 2):\(50 + v / 2)" }
+        Text("Output Pan"), floatValue: $state.channelPan, range: -1.0 ... 1.0,
+        displayFn: { v in "\(Int((50.0 - v * 50.0).rounded())):\(Int((50.0 + v * 50.0).rounded()))" },
+        edit: .identity()
       )
 
       paramSlider(
-        Text("Threshold Limit"), intValue: $state.limiter, range: 30 ... 100,
-        displayFn: { v in
-          let db = v > 0 ? 20.0 * log10(Double(v) / 100.0) : -99.9
-          return String(format: "%.1fdB", db)
-        }
+        Text("Limit"), floatValue: $state.limiter, range: 0.3 ... 1.0,
+        displayFn: { String(format: "%.1f dB", ViperUnits.scaleToDb($0)) },
+        edit: .logGainDb()
       )
     }
   }
@@ -527,21 +802,17 @@ struct PopoverContentView: View {
       reverbSection
       dynamicSystemSection
       psychoacousticBassSection
-      toggleOnlyHeader(
-        Text("Tube Simulator (6N1J)"), icon: "music.note", isOn: $state.tubeSimulatorEnabled
-      )
+      tubeSimulatorSection
       bassSection
       bassMonoSection
       claritySection
       cureSection
       analogXSection
       lufsTargetingSection
-      if state.fxType == .speaker {
-        toggleOnlyHeader(
-          Text("Speaker Optimization"), icon: "hifispeaker.fill",
-          isOn: $state.speakerCorrectionEnabled
-        )
-      }
+      toggleOnlyHeader(
+        Text("Speaker Optimization"), icon: "hifispeaker.fill",
+        isOn: $state.speakerCorrectionEnabled
+      )
     }
   }
 
@@ -580,13 +851,14 @@ struct PopoverContentView: View {
           .pickerStyle(.segmented)
           if state.viperBassMode != 2 {
             paramSlider(
-              Text("Frequency"), intValue: $state.viperBassFrequency, range: 0 ... 135,
-              displayFn: { "\($0 + 15)Hz" }
+              Text("Frequency"), intValue: $state.viperBassFrequency, range: 15 ... 150,
+              displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
             )
           }
           paramSlider(
-            Text("Gain"), intValue: $state.viperBassGain, range: 50 ... 1000,
-            displayFn: { String(format: "%.1fx", Double($0) / 100.0) }
+            Text("Gain"), floatValue: $state.viperBassGain, range: 0.5 ... 10.0,
+            displayFn: { String(format: "%.1fx", $0) },
+            edit: .identity(unit: "x", decimals: 1)
           )
           toggleRow(Text("Fade-in"), isOn: $state.viperBassAntiPop)
         }
@@ -610,13 +882,14 @@ struct PopoverContentView: View {
           .pickerStyle(.segmented)
           if state.viperBassMonoMode != 2 {
             paramSlider(
-              Text("Frequency"), intValue: $state.viperBassMonoFrequency, range: 0 ... 135,
-              displayFn: { "\($0 + 15)Hz" }
+              Text("Frequency"), intValue: $state.viperBassMonoFrequency, range: 15 ... 150,
+              displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
             )
           }
           paramSlider(
-            Text("Gain"), intValue: $state.viperBassMonoGain, range: 50 ... 1000,
-            displayFn: { String(format: "%.1fx", Double($0) / 100.0) }
+            Text("Gain"), floatValue: $state.viperBassMonoGain, range: 0.5 ... 10.0,
+            displayFn: { String(format: "%.1fx", $0) },
+            edit: .identity(unit: "x", decimals: 1)
           )
           toggleRow(Text("Fade-in"), isOn: $state.viperBassMonoAntiPop)
         }
@@ -639,8 +912,9 @@ struct PopoverContentView: View {
           }
           .pickerStyle(.segmented)
           paramSlider(
-            Text("Gain"), intValue: $state.viperClarityGain, range: 0 ... 450,
-            displayFn: { String(format: "%.1fx", Double($0) / 100.0) }
+            Text("Gain"), floatValue: $state.viperClarityGain, range: 0.0 ... 4.5,
+            displayFn: { String(format: "%.1fx", $0) },
+            edit: .identity(unit: "x", decimals: 1)
           )
         }
         .padding(.leading, 4)
@@ -657,13 +931,25 @@ struct PopoverContentView: View {
       if expandedSections.contains("surround") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Widening"), intValue: $state.fieldSurroundWidening, range: 0 ... 8,
-            displayFn: { "\($0)" }
+            Text("Widening"), floatValue: $state.fieldSurroundWidening, range: 0.0 ... 8.0,
+            displayFn: { String(format: "%.1f", $0) }, edit: .identity(decimals: 1)
           )
           steppedSlider(
-            Text("Mid Image"), value: $state.fieldSurroundMidImage, maxIndex: 10, steps: 9
+            Text("Mid Image"),
+            value: Binding(
+              get: { Int(((state.fieldSurroundMidImage - 1.0) * 10.0).rounded()) },
+              set: { state.fieldSurroundMidImage = Float($0) / 10.0 + 1.0 }
+            ),
+            maxIndex: 10, steps: 9
           )
-          steppedSlider(Text("Depth"), value: $state.fieldSurroundDepth, maxIndex: 10, steps: 9)
+          steppedSlider(
+            Text("Depth"),
+            value: Binding(
+              get: { Int(((Float(state.fieldSurroundDepth) - 200.0) / 75.0).rounded()) },
+              set: { state.fieldSurroundDepth = 200 + $0 * 75 }
+            ),
+            maxIndex: 10, steps: 9
+          )
         }
         .padding(.leading, 4)
       }
@@ -679,19 +965,19 @@ struct PopoverContentView: View {
       if expandedSections.contains("diffsurr") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Delay"), intValue: $state.diffSurroundDelay, range: 1 ... 20,
-            displayFn: { "\($0) ms" }
+            Text("Delay"), floatValue: $state.diffSurroundDelay, range: 1.0 ... 20.0,
+            displayFn: { String(format: "%.0f ms", $0) }, edit: .identity(unit: "ms")
           )
           toggleRow(Text("Reverse"), isOn: $state.diffSurroundReverse)
           paramSlider(
-            Text("Wet/Dry"), intValue: $state.diffSurroundWetDryMix, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Wet/Dry"), floatValue: $state.diffSurroundWetDryMix, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
           paramSlider(
             Text("LP Cutoff"),
             intValue: Binding(get: { state.diffSurroundLpCutoff }, set: { state.diffSurroundLpCutoff = (($0 + 2) / 5) * 5 }),
             range: 0 ... 20000,
-            displayFn: { $0 == 0 ? "Off" : "\($0) Hz" }
+            displayFn: { $0 == 0 ? "Off" : "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
         }
         .padding(.leading, 4)
@@ -702,24 +988,24 @@ struct PopoverContentView: View {
   private var reverbSection: some View {
     VStack(spacing: 4) {
       sectionHeader(
-        Text("Reverberation"), icon: "aqi.medium", id: "reverb", isOn: $state.reverberationEnabled
+        Text("Reverberation"), icon: "aqi.medium", id: "reverb", isOn: $state.reverbEnabled
       )
       if expandedSections.contains("reverb") {
         VStack(spacing: 4) {
           steppedSlider(
-            Text("Room Size"), value: $state.reverberationRoomSize, maxIndex: 10, steps: 9
+            Text("Room Size"), value: ratioStepBinding($state.reverbRoomSize), maxIndex: 10, steps: 9
           )
-          steppedSlider(Text("Width"), value: $state.reverberationRoomWidth, maxIndex: 10, steps: 9)
+          steppedSlider(Text("Width"), value: ratioStepBinding($state.reverbRoomWidth), maxIndex: 10, steps: 9)
           steppedSlider(
-            Text("Dampening"), value: $state.reverberationRoomDampening, maxIndex: 10, steps: 9
+            Text("Dampening"), value: ratioStepBinding($state.reverbDampening), maxIndex: 10, steps: 9
           )
           paramSlider(
-            Text("Wet"), intValue: $state.reverberationWetSignal, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Wet"), floatValue: $state.reverbWet, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
           paramSlider(
-            Text("Dry"), intValue: $state.reverberationDrySignal, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Dry"), floatValue: $state.reverbDry, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
         }
         .padding(.leading, 4)
@@ -737,6 +1023,9 @@ struct PopoverContentView: View {
         VStack(spacing: 4) {
           HStack {
             Picker("Device", selection: $state.dynamicSystemDevice) {
+              if state.dynamicSystemDevice == -1 {
+                Text("Custom").tag(-1)
+              }
               ForEach(0 ..< ViPERState.dynamicSystemDevices.count, id: \.self) { i in
                 Text(ViPERState.dynamicSystemDevices[i].name).tag(i)
               }
@@ -769,7 +1058,7 @@ struct PopoverContentView: View {
                 let idx = state.dynamicSystemDevice - 1000
                 guard idx < state.dsPresetFiles.count else { return }
                 state.deleteDsPreset(name: state.dsPresetFiles[idx])
-                state.dynamicSystemDevice = 0
+                state.dynamicSystemDevice = -1
               } label: {
                 Image(systemName: "trash")
                   .font(.system(size: 11))
@@ -806,36 +1095,37 @@ struct PopoverContentView: View {
             .padding(20)
           }
           paramSlider(
-            Text("Strength"), intValue: $state.dynamicSystemStrength, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Strength"), floatValue: $state.dynamicSystemStrength, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) },
+            edit: .scaled(0.01, unit: "%")
           )
           paramSlider(
             Text("X Low Freq"),
-            intValue: Binding(get: { state.dsXLow }, set: { state.dsXLow = (($0 + 2) / 5) * 5 }),
-            range: 0 ... 2400, displayFn: { "\($0) Hz" }
+            intValue: Binding(get: { state.dynamicSystemXLow }, set: { state.dynamicSystemXLow = (($0 + 2) / 5) * 5 }),
+            range: 0 ... 2400, displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
             Text("X High Freq"),
-            intValue: Binding(get: { state.dsXHigh }, set: { state.dsXHigh = (($0 + 2) / 5) * 5 }),
-            range: 0 ... 12000, displayFn: { "\($0) Hz" }
+            intValue: Binding(get: { state.dynamicSystemXHigh }, set: { state.dynamicSystemXHigh = (($0 + 2) / 5) * 5 }),
+            range: 0 ... 12000, displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
             Text("Y Low Freq"),
-            intValue: Binding(get: { state.dsYLow }, set: { state.dsYLow = (($0 + 2) / 5) * 5 }),
-            range: 0 ... 200, displayFn: { "\($0) Hz" }
+            intValue: Binding(get: { state.dynamicSystemYLow }, set: { state.dynamicSystemYLow = (($0 + 2) / 5) * 5 }),
+            range: 0 ... 200, displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
             Text("Y High Freq"),
-            intValue: Binding(get: { state.dsYHigh }, set: { state.dsYHigh = (($0 + 2) / 5) * 5 }),
-            range: 0 ... 300, displayFn: { "\($0) Hz" }
+            intValue: Binding(get: { state.dynamicSystemYHigh }, set: { state.dynamicSystemYHigh = (($0 + 2) / 5) * 5 }),
+            range: 0 ... 300, displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
-            Text("Side Gain Lo"), intValue: $state.dsSideGainLow, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Side Gain Lo"), floatValue: $state.dynamicSystemSideGainLow, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
           paramSlider(
-            Text("Side Gain Hi"), intValue: $state.dsSideGainHigh, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Side Gain Hi"), floatValue: $state.dynamicSystemSideGainHigh, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
         }
         .padding(.leading, 4)
@@ -853,6 +1143,34 @@ struct PopoverContentView: View {
           Text("Strong").tag(2)
         }
         .pickerStyle(.segmented)
+        .padding(.leading, 4)
+      }
+    }
+  }
+
+  private var tubeSimulatorSection: some View {
+    VStack(spacing: 4) {
+      sectionHeader(
+        Text("Tube Simulator"), icon: "music.note", id: "tube", isOn: $state.tubeSimulatorEnabled
+      )
+      if expandedSections.contains("tube") {
+        VStack(spacing: 4) {
+          Picker("Model", selection: $state.tubeSimulatorModel) {
+            Text("12AX7").tag(0)
+            Text("12AU7").tag(1)
+            Text("6N1P").tag(2)
+          }
+          .pickerStyle(.segmented)
+          paramSlider(
+            Text("Drive"), floatValue: $state.tubeSimulatorDrive, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) },
+            edit: .scaled(0.01, unit: "%")
+          )
+          paramSlider(
+            Text("Mix"), floatValue: $state.tubeSimulatorMix, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
+          )
+        }
         .padding(.leading, 4)
       }
     }
@@ -885,52 +1203,64 @@ struct PopoverContentView: View {
       if expandedSections.contains("comp") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Threshold"), intValue: $state.fetCompressorThreshold, range: -48 ... 0,
-            displayFn: { "\($0) dB" }
+            Text("Threshold"), floatValue: $state.fetCompressorThreshold,
+            range: ViperUnits.compressorDbToRaw(-48.0) ... 0.0,
+            displayFn: { String(format: "%.1f dB", ViperUnits.compressorRawToDb($0)) },
+            edit: .compressorDb()
           )
           paramSlider(
-            Text("Ratio"), intValue: $state.fetCompressorRatio, range: 0 ... 200,
-            displayFn: { String(format: "%.1f", Double($0) / 100.0) }
+            Text("Ratio"), floatValue: $state.fetCompressorRatio, range: -2.0 ... 0.0,
+            displayFn: { String(format: "%.1f", ViperUnits.compressorRawToRatio($0)) },
+            edit: .compressorRatio()
           )
           toggleRow(Text("Auto Knee"), isOn: $state.fetCompressorAutoKnee)
           paramSlider(
-            Text("Knee"), intValue: $state.fetCompressorKnee, range: 0 ... 12,
-            displayFn: { "\($0) dB" }, enabled: !state.fetCompressorAutoKnee
+            Text("Knee"), floatValue: $state.fetCompressorKnee, range: 0.0 ... ViperUnits.compressorDbToRaw(12.0),
+            displayFn: { String(format: "%.1f dB", ViperUnits.compressorRawToDb($0)) },
+            edit: .compressorDb(), enabled: !state.fetCompressorAutoKnee
           )
           paramSlider(
-            Text("Knee Multi"), intValue: $state.fetCompressorKneeMulti, range: 0 ... 400,
-            displayFn: { String(format: "%.1fx", Double($0) / 100.0) }
+            Text("Knee Multi"), floatValue: $state.fetCompressorKneeMulti, range: 0.0 ... 4.0,
+            displayFn: { String(format: "%.1fx", $0) },
+            edit: .identity(unit: "x", decimals: 1)
           )
           toggleRow(Text("Auto Gain"), isOn: $state.fetCompressorAutoGain)
           paramSlider(
-            Text("Gain"), intValue: $state.fetCompressorGain, range: 0 ... 24,
-            displayFn: { "\($0) dB" }, enabled: !state.fetCompressorAutoGain
+            Text("Gain"), floatValue: $state.fetCompressorGain, range: 0.0 ... ViperUnits.compressorDbToRaw(24.0),
+            displayFn: { String(format: "%.1f dB", ViperUnits.compressorRawToDb($0)) },
+            edit: .compressorDb(), enabled: !state.fetCompressorAutoGain
           )
           toggleRow(Text("Auto Attack"), isOn: $state.fetCompressorAutoAttack)
           paramSlider(
-            Text("Attack"), intValue: $state.fetCompressorAttack, range: 1 ... 100,
-            displayFn: { "\($0) ms" }, enabled: !state.fetCompressorAutoAttack
+            Text("Attack"), floatValue: $state.fetCompressorAttack, range: 0.001 ... 0.1,
+            displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs(), enabled: !state.fetCompressorAutoAttack
           )
           paramSlider(
-            Text("Max Attack"), intValue: $state.fetCompressorMaxAttack, range: 1 ... 100,
-            displayFn: { "\($0) ms" }
+            Text("Max Attack"), floatValue: $state.fetCompressorMaxAttack, range: 0.001 ... 0.1,
+            displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs()
           )
           toggleRow(Text("Auto Release"), isOn: $state.fetCompressorAutoRelease)
           paramSlider(
-            Text("Release"), intValue: $state.fetCompressorRelease, range: 5 ... 500,
-            displayFn: { "\($0) ms" }, enabled: !state.fetCompressorAutoRelease
+            Text("Release"), floatValue: $state.fetCompressorRelease, range: 0.005 ... 0.5,
+            displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs(), enabled: !state.fetCompressorAutoRelease
           )
           paramSlider(
-            Text("Max Release"), intValue: $state.fetCompressorMaxRelease, range: 5 ... 500,
-            displayFn: { "\($0) ms" }
+            Text("Max Release"), floatValue: $state.fetCompressorMaxRelease, range: 0.005 ... 0.5,
+            displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs()
           )
           paramSlider(
-            Text("Crest"), intValue: $state.fetCompressorCrest, range: 5 ... 300,
-            displayFn: { "\($0) ms" }
+            Text("Crest"), floatValue: $state.fetCompressorCrest, range: 0.005 ... 0.3,
+            displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs()
           )
           paramSlider(
-            Text("Adapt"), intValue: $state.fetCompressorAdapt, range: 0 ... 200,
-            displayFn: { "\($0)%" }
+            Text("Adapt"), floatValue: $state.fetCompressorAdapt, range: 1.0 ... 16.0,
+            displayFn: { String(format: "%.0f%%", ViperUnits.compressorSecondsToAdaptAmount($0) * 100.0) },
+            edit: .compressorAdapt()
           )
           toggleRow(Text("No Clip"), isOn: $state.fetCompressorNoClip)
         }
@@ -942,10 +1272,10 @@ struct PopoverContentView: View {
   private var vheSection: some View {
     VStack(spacing: 4) {
       sectionHeader(
-        Text("Headphone Surround+"), icon: "headphones", id: "vhe", isOn: $state.vheEnabled
+        Text("Headphone Surround+"), icon: "headphones", id: "headphoneSurround", isOn: $state.headphoneSurroundEnabled
       )
-      if expandedSections.contains("vhe") {
-        steppedSlider(Text("Quality"), value: $state.vheQuality, maxIndex: 4, steps: 3)
+      if expandedSections.contains("headphoneSurround") {
+        steppedSlider(Text("Quality"), value: $state.headphoneSurroundQuality, maxIndex: 4, steps: 3)
           .padding(.leading, 4)
       }
     }
@@ -954,18 +1284,24 @@ struct PopoverContentView: View {
   private var spectrumSection: some View {
     VStack(spacing: 4) {
       sectionHeader(
-        Text("Spectrum Extension"), icon: "water.waves", id: "vse",
+        Text("Spectrum Extension"), icon: "water.waves", id: "spectrumExtension",
         isOn: $state.spectrumExtensionEnabled
       )
-      if expandedSections.contains("vse") {
+      if expandedSections.contains("spectrumExtension") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Strength"), intValue: $state.spectrumExtensionBark, range: 2200 ... 8200,
-            displayFn: { "\($0) Hz" }
+            Text("Strength"),
+            intValue: Binding(
+              get: { state.spectrumExtensionStrength },
+              set: { state.spectrumExtensionStrength = (($0 + 2) / 5) * 5 }
+            ),
+            range: 2200 ... 8200,
+            displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
-            Text("Exciter"), intValue: $state.spectrumExtensionBarkReconstruct, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Exciter"), floatValue: $state.spectrumExtensionExciter, range: 0.0 ... 6.0,
+            displayFn: { String(format: "%.0f%%", $0 / 0.056) },
+            edit: .scaled(0.056, unit: "%")
           )
         }
         .padding(.leading, 4)
@@ -976,25 +1312,25 @@ struct PopoverContentView: View {
   private var agcSection: some View {
     VStack(spacing: 4) {
       sectionHeader(
-        Text("Playback Gain Control"), icon: "chart.line.uptrend.xyaxis", id: "agc",
-        isOn: $state.playbackGainEnabled
+        Text("Playback Gain Control"), icon: "chart.line.uptrend.xyaxis", id: "playbackGainControl",
+        isOn: $state.playbackGainControlEnabled
       )
-      if expandedSections.contains("agc") {
+      if expandedSections.contains("playbackGainControl") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Strength"), intValue: $state.playbackGainStrength, range: 50 ... 300,
-            displayFn: { String(format: "%.1fx", Double($0) / 100.0) }
+            Text("Strength"), floatValue: $state.playbackGainControlStrength, range: 0.5 ... 3.0,
+            displayFn: { String(format: "%.1fx", $0) },
+            edit: .identity(unit: "x", decimals: 1)
           )
           paramSlider(
-            Text("Max Gain"), intValue: $state.playbackGainMaxGain, range: 100 ... 1000,
-            displayFn: { String(format: "%.1fx", Double($0) / 100.0) }
+            Text("Max Gain"), floatValue: $state.playbackGainControlMaxGain, range: 1.0 ... 10.0,
+            displayFn: { String(format: "%.1fx", $0) },
+            edit: .identity(unit: "x", decimals: 1)
           )
           paramSlider(
-            Text("Threshold"), intValue: $state.playbackGainOutputThreshold, range: 30 ... 100,
-            displayFn: { v in
-              let db = v > 0 ? 20.0 * log10(Double(v) / 100.0) : -99.9
-              return String(format: "%.1fdB", db)
-            }
+            Text("Threshold"), floatValue: $state.playbackGainControlOutputThreshold, range: 0.3 ... 1.0,
+            displayFn: { String(format: "%.1f dB", ViperUnits.scaleToDb($0)) },
+            edit: .logGainDb()
           )
         }
         .padding(.leading, 4)
@@ -1021,7 +1357,7 @@ struct PopoverContentView: View {
                 set: { name in
                   if name.isEmpty {
                     state.ddcFilePath = ""
-                    state.ddcEnabled = false
+                    state.bridge.loadDdcCoefficients(nil, sec48000: nil, sectionCount: 0)
                   } else {
                     state.loadDDCByName(name)
                   }
@@ -1081,7 +1417,7 @@ struct PopoverContentView: View {
                 set: { name in
                   if name.isEmpty {
                     state.convolutionKernelPath = ""
-                    state.convolutionEnabled = false
+                    state.bridge.unloadConvolverKernel()
                   } else {
                     state.loadKernelByName(name)
                   }
@@ -1118,8 +1454,8 @@ struct PopoverContentView: View {
             .disabled(state.convolutionKernelPath.isEmpty)
           }
           paramSlider(
-            Text("Cross Ch."), intValue: $state.convolutionCrossChannel, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Cross Ch."), floatValue: $state.convolutionCrossChannel, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
         }
         .padding(.leading, 4)
@@ -1134,10 +1470,10 @@ struct PopoverContentView: View {
   private var mbcSection: some View {
     VStack(spacing: 4) {
       sectionHeader(
-        Text("Multiband Compressor"), icon: "rectangle.compress.vertical", id: "mbc",
-        isOn: $state.mbcEnabled
+        Text("Multiband Compressor"), icon: "rectangle.compress.vertical", id: "multibandCompressor",
+        isOn: $state.multibandCompressorEnabled
       )
-      if expandedSections.contains("mbc") {
+      if expandedSections.contains("multibandCompressor") {
         VStack(spacing: 4) {
           Picker("Band", selection: $state.mbcSelectedBand) {
             ForEach(0 ..< 5, id: \.self) { i in
@@ -1147,8 +1483,8 @@ struct PopoverContentView: View {
           .pickerStyle(.segmented)
 
           let b = state.mbcSelectedBand
-          let lowFreq = b == 0 ? 20 : (state.mbcCrossovers[safe: b - 1] ?? 20)
-          let highFreq = b < 4 ? (state.mbcCrossovers[safe: b] ?? 20000) : 20000
+          let lowFreq = b == 0 ? 20 : (state.multibandCompressorCrossovers[safe: b - 1] ?? 20)
+          let highFreq = b < 4 ? (state.multibandCompressorCrossovers[safe: b] ?? 20000) : 20000
           Text("\(lowFreq) - \(b < 4 ? "\(highFreq)" : "20000+") Hz")
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -1156,134 +1492,149 @@ struct PopoverContentView: View {
           toggleRow(
             Text("Band Enable"),
             isOn: Binding(
-              get: { state.mbcBandEnables[safe: b] ?? true },
-              set: { state.mbcBandEnables[b] = $0; state.dispatchMbcBand(b) }
+              get: { state.multibandCompressorBandEnables[safe: b] ?? true },
+              set: { state.multibandCompressorBandEnables[b] = $0; state.dispatchMbcBand(b) }
             )
           )
           paramSlider(
             Text("Threshold"),
-            intValue: Binding(
-              get: { state.mbcThresholds[safe: b] ?? -18 },
-              set: { state.mbcThresholds[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorThresholds[safe: b] ?? ViperUnits.compressorDbToRaw(-18.0) },
+              set: { state.multibandCompressorThresholds[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: -48 ... 0, displayFn: { "\($0) dB" }
+            range: ViperUnits.compressorDbToRaw(-48.0) ... 0.0,
+            displayFn: { String(format: "%.1f dB", ViperUnits.compressorRawToDb($0)) },
+            edit: .compressorDb()
           )
           paramSlider(
             Text("Ratio"),
-            intValue: Binding(
-              get: { state.mbcRatios[safe: b] ?? 50 },
-              set: { state.mbcRatios[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorRatios[safe: b] ?? ViperUnits.compressorRatioToRaw(0.5) },
+              set: { state.multibandCompressorRatios[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 0 ... 200, displayFn: { String(format: "%.1f", Double($0) / 100.0) }
+            range: -2.0 ... 0.0, displayFn: { String(format: "%.1f", ViperUnits.compressorRawToRatio($0)) },
+            edit: .compressorRatio()
           )
           paramSlider(
             Text("Knee"),
-            intValue: Binding(
-              get: { state.mbcKnees[safe: b] ?? 0 },
-              set: { state.mbcKnees[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorKnees[safe: b] ?? 0.0 },
+              set: { state.multibandCompressorKnees[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 0 ... 12, displayFn: { "\($0) dB" }
+            range: 0.0 ... ViperUnits.compressorDbToRaw(12.0),
+            displayFn: { String(format: "%.1f dB", ViperUnits.compressorRawToDb($0)) },
+            edit: .compressorDb()
           )
           toggleRow(
             Text("Auto Gain"),
             isOn: Binding(
-              get: { state.mbcAutoGains[safe: b] ?? true },
-              set: { state.mbcAutoGains[b] = $0; state.dispatchMbcBand(b) }
+              get: { state.multibandCompressorAutoGains[safe: b] ?? true },
+              set: { state.multibandCompressorAutoGains[b] = $0; state.dispatchMbcBand(b) }
             )
           )
           paramSlider(
             Text("Gain"),
-            intValue: Binding(
-              get: { state.mbcGains[safe: b] ?? 24 },
-              set: { state.mbcGains[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorGains[safe: b] ?? 0.0 },
+              set: { state.multibandCompressorGains[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 0 ... 24, displayFn: { "\($0) dB" },
-            enabled: !(state.mbcAutoGains[safe: b] ?? true)
+            range: 0.0 ... ViperUnits.compressorDbToRaw(24.0),
+            displayFn: { String(format: "%.1f dB", ViperUnits.compressorRawToDb($0)) },
+            edit: .compressorDb(),
+            enabled: !(state.multibandCompressorAutoGains[safe: b] ?? true)
           )
           toggleRow(
             Text("Auto Attack"),
             isOn: Binding(
-              get: { state.mbcAutoAttacks[safe: b] ?? true },
-              set: { state.mbcAutoAttacks[b] = $0; state.dispatchMbcBand(b) }
+              get: { state.multibandCompressorAutoAttacks[safe: b] ?? true },
+              set: { state.multibandCompressorAutoAttacks[b] = $0; state.dispatchMbcBand(b) }
             )
           )
           paramSlider(
             Text("Attack"),
-            intValue: Binding(
-              get: { state.mbcAttacks[safe: b] ?? 1 },
-              set: { state.mbcAttacks[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorAttacks[safe: b] ?? ViperUnits.compressorMsToSeconds(1.0) },
+              set: { state.multibandCompressorAttacks[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 1 ... 100, displayFn: { "\($0) ms" },
-            enabled: !(state.mbcAutoAttacks[safe: b] ?? true)
+            range: 0.001 ... 0.1, displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs(),
+            enabled: !(state.multibandCompressorAutoAttacks[safe: b] ?? true)
           )
           toggleRow(
             Text("Auto Release"),
             isOn: Binding(
-              get: { state.mbcAutoReleases[safe: b] ?? true },
-              set: { state.mbcAutoReleases[b] = $0; state.dispatchMbcBand(b) }
+              get: { state.multibandCompressorAutoReleases[safe: b] ?? true },
+              set: { state.multibandCompressorAutoReleases[b] = $0; state.dispatchMbcBand(b) }
             )
           )
           paramSlider(
             Text("Release"),
-            intValue: Binding(
-              get: { state.mbcReleases[safe: b] ?? 100 },
-              set: { state.mbcReleases[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorReleases[safe: b] ?? ViperUnits.compressorMsToSeconds(100.0) },
+              set: { state.multibandCompressorReleases[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 5 ... 500, displayFn: { "\($0) ms" },
-            enabled: !(state.mbcAutoReleases[safe: b] ?? true)
+            range: 0.005 ... 0.5, displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs(),
+            enabled: !(state.multibandCompressorAutoReleases[safe: b] ?? true)
           )
           toggleRow(
             Text("Auto Knee"),
             isOn: Binding(
-              get: { state.mbcAutoKnees[safe: b] ?? true },
-              set: { state.mbcAutoKnees[b] = $0; state.dispatchMbcBand(b) }
+              get: { state.multibandCompressorAutoKnees[safe: b] ?? true },
+              set: { state.multibandCompressorAutoKnees[b] = $0; state.dispatchMbcBand(b) }
             )
           )
           paramSlider(
             Text("Knee Multi"),
-            intValue: Binding(
-              get: { state.mbcKneeMultis[safe: b] ?? 0 },
-              set: { state.mbcKneeMultis[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorKneeMultis[safe: b] ?? 0.0 },
+              set: { state.multibandCompressorKneeMultis[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 0 ... 400, displayFn: { String(format: "%.1fx", Double($0) / 100.0) }
+            range: 0.0 ... 4.0, displayFn: { String(format: "%.1fx", $0) },
+            edit: .identity(unit: "x", decimals: 1)
           )
           paramSlider(
             Text("Max Attack"),
-            intValue: Binding(
-              get: { state.mbcMaxAttacks[safe: b] ?? 44 },
-              set: { state.mbcMaxAttacks[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorMaxAttacks[safe: b] ?? ViperUnits.compressorMsToSeconds(44.0) },
+              set: { state.multibandCompressorMaxAttacks[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 1 ... 100, displayFn: { "\($0) ms" }
+            range: 0.001 ... 0.1, displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs()
           )
           paramSlider(
             Text("Max Release"),
-            intValue: Binding(
-              get: { state.mbcMaxReleases[safe: b] ?? 200 },
-              set: { state.mbcMaxReleases[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorMaxReleases[safe: b] ?? ViperUnits.compressorMsToSeconds(200.0) },
+              set: { state.multibandCompressorMaxReleases[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 5 ... 500, displayFn: { "\($0) ms" }
+            range: 0.005 ... 0.5, displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs()
           )
           paramSlider(
             Text("Crest"),
-            intValue: Binding(
-              get: { state.mbcCrests[safe: b] ?? 100 },
-              set: { state.mbcCrests[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorCrests[safe: b] ?? ViperUnits.compressorMsToSeconds(100.0) },
+              set: { state.multibandCompressorCrests[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 5 ... 300, displayFn: { "\($0) ms" }
+            range: 0.005 ... 0.3, displayFn: { String(format: "%.0f ms", ViperUnits.compressorSecondsToMs($0)) },
+            edit: .compressorMs()
           )
           paramSlider(
             Text("Adapt"),
-            intValue: Binding(
-              get: { state.mbcAdapts[safe: b] ?? 50 },
-              set: { state.mbcAdapts[b] = $0; state.dispatchMbcBand(b) }
+            floatValue: Binding(
+              get: { state.multibandCompressorAdapts[safe: b] ?? ViperUnits.compressorAdaptAmountToSeconds(0.5) },
+              set: { state.multibandCompressorAdapts[b] = $0; state.dispatchMbcBand(b) }
             ),
-            range: 0 ... 200
+            range: 1.0 ... 16.0,
+            displayFn: { String(format: "%.0f%%", ViperUnits.compressorSecondsToAdaptAmount($0) * 100.0) },
+            edit: .compressorAdapt()
           )
           toggleRow(
             Text("No Clip"),
             isOn: Binding(
-              get: { state.mbcNoClips[safe: b] ?? true },
-              set: { state.mbcNoClips[b] = $0; state.dispatchMbcBand(b) }
+              get: { state.multibandCompressorNoClips[safe: b] ?? true },
+              set: { state.multibandCompressorNoClips[b] = $0; state.dispatchMbcBand(b) }
             )
           )
 
@@ -1291,10 +1642,10 @@ struct PopoverContentView: View {
             paramSlider(
               Text("Crossover"),
               intValue: Binding(
-                get: { state.mbcCrossovers[safe: b] ?? 500 },
-                set: { let v = (($0 + 2) / 5) * 5; state.mbcCrossovers[b] = v; state.dispatchMbcCrossover(b) }
+                get: { state.multibandCompressorCrossovers[safe: b] ?? 500 },
+                set: { let v = (($0 + 2) / 5) * 5; state.multibandCompressorCrossovers[b] = v; state.dispatchMbcCrossover(b) }
               ),
-              range: 20 ... 20000, displayFn: { "\($0) Hz" }
+              range: 20 ... 20000, displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
             )
           }
         }
@@ -1309,14 +1660,14 @@ struct PopoverContentView: View {
     VStack(spacing: 4) {
       sectionHeader(
         Text("Dynamic EQ"), icon: "waveform.path.ecg", id: "dyneq",
-        isOn: $state.dynEqEnabled
+        isOn: $state.dynamicEqEnabled
       )
       if expandedSections.contains("dyneq") {
         VStack(spacing: 4) {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
-              ForEach(0 ..< state.dynEqBandCount, id: \.self) { i in
-                let freq = state.dynEqFreqs[safe: i] ?? 1000
+              ForEach(0 ..< state.dynamicEqBandCount, id: \.self) { i in
+                let freq = state.dynamicEqFreqs[safe: i] ?? 1000
                 let label: String = {
                   if freq >= 1000 {
                     let k = Double(freq) / 1000.0
@@ -1330,7 +1681,7 @@ struct PopoverContentView: View {
                       .font(.caption)
                       .lineLimit(1)
                       .fixedSize()
-                    if state.dynEqBandCount > 1 {
+                    if state.dynamicEqBandCount > 1 {
                       Image(systemName: "xmark")
                         .font(.system(size: 7, weight: .bold))
                         .foregroundStyle(.secondary)
@@ -1350,8 +1701,8 @@ struct PopoverContentView: View {
                 }
                 .buttonStyle(.plain)
               }
-              if state.dynEqBandCount < 8,
-                 (state.dynEqFreqs.last ?? 0) < 19990
+              if state.dynamicEqBandCount < 10,
+                 (state.dynamicEqFreqs.last ?? 0) < 20000
               {
                 Button(action: { state.addDynEqBand() }) {
                   Image(systemName: "plus")
@@ -1386,63 +1737,66 @@ struct PopoverContentView: View {
             }
           }
 
-          let b = min(state.dynEqSelectedBand, state.dynEqBandCount - 1)
-          let minFreq = b > 0 ? (state.dynEqFreqs[safe: b - 1] ?? 20) + 5 : 20
-          let maxFreq = b < state.dynEqBandCount - 1
-            ? (state.dynEqFreqs[safe: b + 1] ?? 20000) - 5 : 20000
+          let b = min(state.dynEqSelectedBand, state.dynamicEqBandCount - 1)
+          let minFreq = b > 0 ? (state.dynamicEqFreqs[safe: b - 1] ?? 20) + 5 : 20
+          let maxFreq = b < state.dynamicEqBandCount - 1
+            ? (state.dynamicEqFreqs[safe: b + 1] ?? 20000) - 5 : 20000
           paramSlider(
             Text("Frequency"),
             intValue: Binding(
-              get: { state.dynEqFreqs[safe: b] ?? 1000 },
-              set: { let v = (($0 + 2) / 5) * 5; state.dynEqFreqs[b] = v; state.dispatchDynEqBand(b) }
+              get: { state.dynamicEqFreqs[safe: b] ?? 1000 },
+              set: { let v = (($0 + 2) / 5) * 5; state.dynamicEqFreqs[b] = v; state.dispatchDynEqBand(b) }
             ),
-            range: minFreq ... maxFreq, displayFn: { "\($0) Hz" }
+            range: minFreq ... maxFreq, displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
             Text("Q"),
-            intValue: Binding(
-              get: { state.dynEqQs[safe: b] ?? 150 },
-              set: { state.dynEqQs[b] = $0; state.dispatchDynEqBand(b) }
+            floatValue: Binding(
+              get: { state.dynamicEqQs[safe: b] ?? 1.5 },
+              set: { state.dynamicEqQs[b] = $0; state.dispatchDynEqBand(b) }
             ),
-            range: 50 ... 800, displayFn: { String(format: "%.1f", Double($0) / 100.0) }
+            range: 0.5 ... 8.0, displayFn: { String(format: "%.1f", $0) },
+            edit: .identity(decimals: 1)
           )
           paramSlider(
             Text("Gain"),
-            intValue: Binding(
-              get: { state.dynEqGains[safe: b] ?? 0 },
-              set: { state.dynEqGains[b] = $0; state.dispatchDynEqBand(b) }
+            floatValue: Binding(
+              get: { state.dynamicEqGains[safe: b] ?? 0.0 },
+              set: { state.dynamicEqGains[b] = $0; state.dispatchDynEqBand(b) }
             ),
-            range: -120 ... 120, displayFn: { String(format: "%.1f dB", Double($0) / 10.0) }
+            range: -12.0 ... 12.0, displayFn: { String(format: "%.1f dB", $0) },
+            edit: .identity(unit: "dB", decimals: 1)
           )
           paramSlider(
             Text("Threshold"),
-            intValue: Binding(
-              get: { state.dynEqThresholds[safe: b] ?? -250 },
-              set: { state.dynEqThresholds[b] = $0; state.dispatchDynEqBand(b) }
+            floatValue: Binding(
+              get: { state.dynamicEqThresholds[safe: b] ?? -25.0 },
+              set: { state.dynamicEqThresholds[b] = $0; state.dispatchDynEqBand(b) }
             ),
-            range: -800 ... 0, displayFn: { "\($0 / 10) dB" }
+            range: -80.0 ... 0.0, displayFn: { String(format: "%.1f dB", $0) },
+            edit: .identity(unit: "dB", decimals: 1)
           )
           paramSlider(
             Text("Attack"),
-            intValue: Binding(
-              get: { state.dynEqAttacks[safe: b] ?? 10 },
-              set: { state.dynEqAttacks[b] = $0; state.dispatchDynEqBand(b) }
+            floatValue: Binding(
+              get: { state.dynamicEqAttacks[safe: b] ?? 10.0 },
+              set: { state.dynamicEqAttacks[b] = $0; state.dispatchDynEqBand(b) }
             ),
-            range: 1 ... 100, displayFn: { "\($0) ms" }
+            range: 1.0 ... 100.0, displayFn: { String(format: "%.0f ms", $0) }, edit: .identity(unit: "ms")
           )
           paramSlider(
             Text("Release"),
-            intValue: Binding(
-              get: { state.dynEqReleases[safe: b] ?? 100 },
-              set: { state.dynEqReleases[b] = $0; state.dispatchDynEqBand(b) }
+            floatValue: Binding(
+              get: { state.dynamicEqReleases[safe: b] ?? 100.0 },
+              set: { state.dynamicEqReleases[b] = $0; state.dispatchDynEqBand(b) }
             ),
-            range: 10 ... 500, displayFn: { "\($0) ms" }
+            range: 10.0 ... 500.0, displayFn: { String(format: "%.0f ms", $0) }, edit: .identity(unit: "ms")
           )
           Picker(
             "Filter",
             selection: Binding(
-              get: { state.dynEqFilterTypes[safe: b] ?? 0 },
-              set: { state.dynEqFilterTypes[b] = $0; state.dispatchDynEqBand(b) }
+              get: { state.dynamicEqFilterTypes[safe: b] ?? 0 },
+              set: { state.dynamicEqFilterTypes[b] = $0; state.dispatchDynEqBand(b) }
             )
           ) {
             Text("Peak").tag(0)
@@ -1462,33 +1816,33 @@ struct PopoverContentView: View {
     VStack(spacing: 4) {
       sectionHeader(
         Text("Stereo Imager"), icon: "dot.radiowaves.left.and.right", id: "stereoimg",
-        isOn: $state.stereoImgEnabled
+        isOn: $state.stereoImagerEnabled
       )
       if expandedSections.contains("stereoimg") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Low Width"), intValue: $state.stereoImgLowWidth, range: 0 ... 200,
-            displayFn: { "\($0)%" }
+            Text("Low Width"), floatValue: $state.stereoImagerLowWidth, range: 0.0 ... 2.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
           paramSlider(
-            Text("Mid Width"), intValue: $state.stereoImgMidWidth, range: 0 ... 200,
-            displayFn: { "\($0)%" }
+            Text("Mid Width"), floatValue: $state.stereoImagerMidWidth, range: 0.0 ... 2.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
           paramSlider(
-            Text("High Width"), intValue: $state.stereoImgHighWidth, range: 0 ... 200,
-            displayFn: { "\($0)%" }
+            Text("High Width"), floatValue: $state.stereoImagerHighWidth, range: 0.0 ... 2.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
           paramSlider(
             Text("Low X-over"),
-            intValue: Binding(get: { state.stereoImgLowCrossover }, set: { state.stereoImgLowCrossover = (($0 + 2) / 5) * 5 }),
+            intValue: Binding(get: { state.stereoImagerLowCrossover }, set: { state.stereoImagerLowCrossover = (($0 + 2) / 5) * 5 }),
             range: 80 ... 400,
-            displayFn: { "\($0) Hz" }
+            displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
             Text("High X-over"),
-            intValue: Binding(get: { state.stereoImgHighCrossover }, set: { state.stereoImgHighCrossover = (($0 + 2) / 5) * 5 }),
+            intValue: Binding(get: { state.stereoImagerHighCrossover }, set: { state.stereoImagerHighCrossover = (($0 + 2) / 5) * 5 }),
             range: 2000 ... 8000,
-            displayFn: { "\($0) Hz" }
+            displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
         }
         .padding(.leading, 4)
@@ -1507,12 +1861,14 @@ struct PopoverContentView: View {
       if expandedSections.contains("lufs") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Target"), intValue: $state.lufsTarget, range: 80 ... 240,
-            displayFn: { String(format: "%.1f LUFS", Double($0) / -10.0) }
+            Text("Target"), floatValue: $state.lufsTarget, range: -24.0 ... -8.0,
+            displayFn: { String(format: "%.1f LUFS", $0) },
+            edit: .identity(unit: "LUFS", decimals: 1)
           )
           paramSlider(
-            Text("Max Gain"), intValue: $state.lufsMaxGain, range: 0 ... 120,
-            displayFn: { String(format: "%.1f dB", Double($0) / 10.0) }
+            Text("Max Gain"), floatValue: $state.lufsMaxGain, range: 0.0 ... 12.0,
+            displayFn: { String(format: "%.1f dB", $0) },
+            edit: .identity(unit: "dB", decimals: 1)
           )
           Picker("Speed", selection: $state.lufsSpeed) {
             Text("Slow").tag(0)
@@ -1532,19 +1888,19 @@ struct PopoverContentView: View {
     VStack(spacing: 4) {
       sectionHeader(
         Text("Psychoacoustic Bass"), icon: "brain.head.profile", id: "psychobass",
-        isOn: $state.psychoBassEnabled
+        isOn: $state.psychoacousticBassEnabled
       )
       if expandedSections.contains("psychobass") {
         VStack(spacing: 4) {
           paramSlider(
-            Text("Cutoff"), intValue: $state.psychoBassCutoff, range: 60 ... 150,
-            displayFn: { "\($0) Hz" }
+            Text("Cutoff"), intValue: $state.psychoacousticBassCutoff, range: 60 ... 150,
+            displayFn: { "\($0) Hz" }, edit: .identity(unit: "Hz")
           )
           paramSlider(
-            Text("Intensity"), intValue: $state.psychoBassIntensity, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Intensity"), floatValue: $state.psychoacousticBassIntensity, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
-          Picker("Harmonic", selection: $state.psychoBassHarmonicOrder) {
+          Picker("Harmonic", selection: $state.psychoacousticBassHarmonicOrder) {
             Text("2nd").tag(2)
             Text("3rd").tag(3)
             Text("4th").tag(4)
@@ -1552,8 +1908,8 @@ struct PopoverContentView: View {
           }
           .pickerStyle(.segmented)
           paramSlider(
-            Text("Orig. Level"), intValue: $state.psychoBassOriginalLevel, range: 0 ... 100,
-            displayFn: { "\($0)%" }
+            Text("Orig. Level"), floatValue: $state.psychoacousticBassOriginalLevel, range: 0.0 ... 1.0,
+            displayFn: { String(format: "%.0f%%", $0 * 100.0) }, edit: .scaled(0.01, unit: "%")
           )
         }
         .padding(.leading, 4)
@@ -1612,8 +1968,8 @@ struct PopoverContentView: View {
       Divider()
 
       statusRow(
-        Text("Audio Mode"),
-        value: Text(state.fxType == .headphone ? "Headphone" : "Speaker")
+        Text("Output Class"),
+        value: Text(state.isCurrentDeviceHeadphone ? "Headphone" : "Speaker")
       )
       statusRow(
         Text("Sample Rate"),
@@ -1652,6 +2008,13 @@ struct PopoverContentView: View {
   }
 
   // MARK: - Helpers
+
+  private func ratioStepBinding(_ value: Binding<Float>) -> Binding<Int> {
+    Binding<Int>(
+      get: { Int((value.wrappedValue * 10.0).rounded()) },
+      set: { value.wrappedValue = Float($0) / 10.0 }
+    )
+  }
 
   private func toggleRow(_ label: Text, isOn: Binding<Bool>) -> some View {
     HStack {
@@ -1693,14 +2056,14 @@ struct PopoverContentView: View {
 
   private func paramSlider(
     _ label: Text, intValue: Binding<Int>, range: ClosedRange<Int>,
-    unit: String = "", displayFn: ((Int) -> String)? = nil,
+    displayFn: ((Int) -> String)? = nil, edit: DisplayMap? = nil,
     enabled: Bool = true
   ) -> some View {
     let floatBinding = Binding<Float>(
       get: { Float(intValue.wrappedValue) },
       set: { intValue.wrappedValue = Int($0) }
     )
-    let display = displayFn?(intValue.wrappedValue) ?? "\(intValue.wrappedValue)\(unit)"
+    let display = displayFn?(intValue.wrappedValue) ?? "\(intValue.wrappedValue)"
     return HStack(spacing: 6) {
       label
         .font(.caption)
@@ -1709,13 +2072,89 @@ struct PopoverContentView: View {
       Slider(value: floatBinding, in: Float(range.lowerBound) ... Float(range.upperBound))
         .tint(.viperPurple)
         .disabled(!enabled)
-      Text(display)
-        .font(.caption)
-        .monospacedDigit()
-        .lineLimit(1)
-        .fixedSize()
-        .frame(minWidth: 48, alignment: .trailing)
+      paramValueLabel(display, editable: enabled && edit != nil, intValue: intValue, range: range, edit: edit)
     }
     .opacity(enabled ? 1.0 : 0.5)
+  }
+
+  private func paramSlider(
+    _ label: Text, floatValue: Binding<Float>, range: ClosedRange<Float>,
+    displayFn: ((Float) -> String)? = nil, edit: DisplayMap? = nil,
+    enabled: Bool = true
+  ) -> some View {
+    let display = displayFn?(floatValue.wrappedValue) ?? String(format: "%.2f", floatValue.wrappedValue)
+    return HStack(spacing: 6) {
+      label
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(width: 65, alignment: .leading)
+      Slider(value: floatValue, in: range)
+        .tint(.viperPurple)
+        .disabled(!enabled)
+      paramValueLabel(display, editable: enabled && edit != nil, floatValue: floatValue, range: range, edit: edit)
+    }
+    .opacity(enabled ? 1.0 : 0.5)
+  }
+
+  @ViewBuilder
+  private func paramValueLabel(
+    _ display: String, editable: Bool, intValue: Binding<Int>,
+    range: ClosedRange<Int>, edit: DisplayMap?
+  ) -> some View {
+    let label = Text(display)
+      .font(.caption)
+      .monospacedDigit()
+      .lineLimit(1)
+      .fixedSize()
+      .frame(minWidth: 48, alignment: .trailing)
+      .foregroundStyle(editable ? Color.viperPurple : Color.secondary)
+    if editable, let edit {
+      let lo = edit.toDisplay(Double(range.lowerBound))
+      let hi = edit.toDisplay(Double(range.upperBound))
+      EditableValue(
+        editLabel: "Value",
+        value: edit.toDisplay(Double(intValue.wrappedValue)),
+        range: min(lo, hi) ... max(lo, hi),
+        decimals: edit.decimals,
+        unit: edit.unit,
+        onCommit: { entered in
+          let raw = Int(edit.fromDisplay(entered).rounded())
+          intValue.wrappedValue = min(range.upperBound, max(range.lowerBound, raw))
+        }
+      ) { label }
+    } else {
+      label
+    }
+  }
+
+  @ViewBuilder
+  private func paramValueLabel(
+    _ display: String, editable: Bool, floatValue: Binding<Float>,
+    range: ClosedRange<Float>, edit: DisplayMap?
+  ) -> some View {
+    let label = Text(display)
+      .font(.caption)
+      .monospacedDigit()
+      .lineLimit(1)
+      .fixedSize()
+      .frame(minWidth: 48, alignment: .trailing)
+      .foregroundStyle(editable ? Color.viperPurple : Color.secondary)
+    if editable, let edit {
+      let lo = edit.toDisplay(Double(range.lowerBound))
+      let hi = edit.toDisplay(Double(range.upperBound))
+      EditableValue(
+        editLabel: "Value",
+        value: edit.toDisplay(Double(floatValue.wrappedValue)),
+        range: min(lo, hi) ... max(lo, hi),
+        decimals: edit.decimals,
+        unit: edit.unit,
+        onCommit: { entered in
+          let raw = Float(edit.fromDisplay(entered))
+          floatValue.wrappedValue = min(range.upperBound, max(range.lowerBound, raw))
+        }
+      ) { label }
+    } else {
+      label
+    }
   }
 }

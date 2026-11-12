@@ -119,6 +119,7 @@
 		7F84BD7130A5933900938AE8 /* ViperParamsLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6E30A5933900938AE8 /* ViperParamsLayout.swift */; };
 		7F84BD7230A5933900938AE8 /* ParaRanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6C30A5933900938AE8 /* ParaRanges.swift */; };
 		7F84BD7330A5933900938AE8 /* ViperParamsMarshal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD6F30A5933900938AE8 /* ViperParamsMarshal.swift */; };
+		7F84BD7530A5962700938AE8 /* NumberEditPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F84BD7430A5962700938AE8 /* NumberEditPopover.swift */; };
 		7F9471482FBCBF7600477DDB /* MultibandCompressor.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471432FBCBF7600477DDB /* MultibandCompressor.cpp */; };
 		7F9471492FBCBF7600477DDB /* StereoImager.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471472FBCBF7600477DDB /* StereoImager.cpp */; };
 		7F94714A2FBCBF7600477DDB /* LUFSTargeting.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7F9471412FBCBF7600477DDB /* LUFSTargeting.cpp */; };
@@ -268,6 +269,7 @@
 		7F84BD6D30A5933900938AE8 /* ViperParamsBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViperParamsBuffer.swift; sourceTree = "<group>"; };
 		7F84BD6E30A5933900938AE8 /* ViperParamsLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViperParamsLayout.swift; sourceTree = "<group>"; };
 		7F84BD6F30A5933900938AE8 /* ViperParamsMarshal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViperParamsMarshal.swift; sourceTree = "<group>"; };
+		7F84BD7430A5962700938AE8 /* NumberEditPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NumberEditPopover.swift; sourceTree = "<group>"; };
 		7F94713E2FBCBF7600477DDB /* DynamicEQ.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DynamicEQ.h; sourceTree = "<group>"; };
 		7F94713F2FBCBF7600477DDB /* DynamicEQ.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DynamicEQ.cpp; sourceTree = "<group>"; };
 		7F9471402FBCBF7600477DDB /* LUFSTargeting.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LUFSTargeting.h; sourceTree = "<group>"; };
@@ -553,6 +555,7 @@
 		7F4FBC412F66E3D8002A6C68 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				7F84BD7430A5962700938AE8 /* NumberEditPopover.swift */,
 				7FD060632F69BA8100DA4E0E /* EqGraphView.swift */,
 				7FD060642F69BA8100DA4E0E /* MainWindow.swift */,
 			);
@@ -752,6 +755,7 @@
 				7FD060622F69BA7B00DA4E0E /* AppDelegate.swift in Sources */,
 				7FD060432F6851EF00DA4E0E /* AudioOutputDetector.swift in Sources */,
 				7FD0603D2F670BC600DA4E0E /* AudioEngine.swift in Sources */,
+				7F84BD7530A5962700938AE8 /* NumberEditPopover.swift in Sources */,
 				7FD060412F684E1F00DA4E0E /* FileLogger.swift in Sources */,
 				7FD060372F66FE8E00DA4E0E /* ViPERBridge.mm in Sources */,
 				7FD0604E2F68566100DA4E0E /* ProfileFileManager.swift in Sources */,

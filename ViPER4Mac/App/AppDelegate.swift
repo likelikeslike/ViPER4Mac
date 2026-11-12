@@ -26,8 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     setupOutputDetector()
   }
 
+  func applicationDidResignActive(_: Notification) {
+    ViPERState.shared.saveIfDirty()
+  }
+
   func applicationWillTerminate(_: Notification) {
-    ViPERState.shared.saveSettings()
+    ViPERState.shared.saveIfDirty()
     AudioOutputDetector.shared.stop()
     AudioEngine.shared.stop()
   }
@@ -81,21 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private func makeViperIcon() -> NSImage {
     let size = NSSize(width: 18, height: 18)
     let image = NSImage(size: size, flipped: false) { rect in
-      let path = NSBezierPath()
-      let sx = rect.width / 48.0
-      let sy = rect.height / 48.0
-      let ox: CGFloat = 4.0 * sx
-      let flipY = { (y: CGFloat) -> CGFloat in rect.height - y * sy }
-
-      path.move(to: NSPoint(x: ox + 35.56 * sx, y: flipY(8)))
-      path.line(to: NSPoint(x: ox + 27.41 * sx, y: flipY(27.72)))
-      path.line(to: NSPoint(x: ox + 19.29 * sx, y: flipY(8.01)))
-      path.line(to: NSPoint(x: ox + 19.27 * sx, y: flipY(8.03)))
-      path.line(to: NSPoint(x: ox + 8.0 * sx, y: flipY(8.03)))
-      path.line(to: NSPoint(x: ox + 24.09 * sx, y: flipY(44.01)))
-      path.line(to: NSPoint(x: ox + 40.0 * sx, y: flipY(8.04)))
-      path.close()
-
+      var flip = CGAffineTransform(scaleX: 1, y: -1)
+      flip = flip.translatedBy(x: 0, y: -rect.height)
+      let cgPath = ViperVShape().path(in: rect).cgPath.copy(using: &flip)!
+      let path = NSBezierPath(cgPath: cgPath)
       NSColor.black.setFill()
       path.fill()
       return true

@@ -22,6 +22,12 @@ struct DynSysPreset: Codable {
   let sideGainHigh: Float
 }
 
+struct PresetInfo {
+  let name: String
+  let createdAt: Int64
+  let updatedAt: Int64
+}
+
 @Observable
 final class ViPERState {
   static let shared = ViPERState()
@@ -272,6 +278,7 @@ final class ViPERState {
     var schemaVersion: Double? = nil
     var name: String? = nil
     var createdAt: Int64? = nil
+    var updatedAt: Int64? = nil
     var masterLimiter = MasterLimiterState()
     var playbackGainControl = PlaybackGainControlState()
     var lufs = LufsState()
@@ -885,8 +892,6 @@ final class ViPERState {
   var dsPresetFiles: [String] = []
 
   var deviceProfiles: [DeviceProfileSummary] = []
-
-  var presetModeIsHeadphone: [String: Bool] = [:]
 
   struct DeviceProfileSummary: Identifiable, Equatable {
     let uid: String
@@ -1697,7 +1702,6 @@ final class ViPERState {
     dsPresetFiles = ProfileFileManager.shared.listFiles(type: .dynSysPreset)
       .map { ($0 as NSString).deletingPathExtension }
     deviceProfiles = Self.scanDeviceProfiles()
-    presetModeIsHeadphone = Self.scanPresetModes(names: presetFiles)
   }
 
   private static func scanDeviceProfiles() -> [DeviceProfileSummary] {
@@ -1722,20 +1726,6 @@ final class ViPERState {
       ))
     }
     result.sort { $0.lastConnected > $1.lastConnected }
-    return result
-  }
-
-  private static func scanPresetModes(names: [String]) -> [String: Bool] {
-    struct ModeOnly: Decodable { let mode: Int? }
-    var result: [String: Bool] = [:]
-    result.reserveCapacity(names.count)
-    for name in names {
-      let url = ProfileFileManager.shared.fileURL(name: "\(name).json", type: .preset)
-      guard let data = try? Data(contentsOf: url),
-            let m = try? JSONDecoder().decode(ModeOnly.self, from: data)
-      else { continue }
-      result[name] = (m.mode ?? 0) == 0
-    }
     return result
   }
 
@@ -1818,10 +1808,13 @@ final class ViPERState {
 
   func savePreset(name: String) {
     logger.info("Saving preset: \(name)")
+    let now = Int64(Date().timeIntervalSince1970 * 1000)
+    let existingInfo = presetInfo(name)
     var snapshot = activeModeSnapshot()
     snapshot.schemaVersion = 2.1
     snapshot.name = name
-    snapshot.createdAt = Int64(Date().timeIntervalSince1970 * 1000)
+    snapshot.createdAt = existingInfo?.createdAt ?? now
+    snapshot.updatedAt = now
     let encoder = JSONEncoder()
     encoder.outputFormatting = .prettyPrinted
     guard let data = try? encoder.encode(snapshot) else {
@@ -1847,13 +1840,30 @@ final class ViPERState {
     dispatchTypedSnapshot()
   }
 
-  func presetIsHeadphone(_ name: String) -> Bool {
-    presetModeIsHeadphone[name] ?? true
-  }
-
   func renamePreset(oldName: String, newName: String) {
     ProfileFileManager.shared.renameFile("\(oldName).json", to: "\(newName).json", type: .preset)
     refreshFileLists()
+  }
+
+  func presetInfo(_ name: String) -> PresetInfo? {
+    let url = ProfileFileManager.shared.fileURL(name: "\(name).json", type: .preset)
+    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+    let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+    let fileCreated = (attrs?[.creationDate] as? Date).map { Int64($0.timeIntervalSince1970 * 1000) }
+    let fileUpdated = (attrs?[.modificationDate] as? Date).map { Int64($0.timeIntervalSince1970 * 1000) }
+    let preset = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(ModeState.self, from: $0) }
+    let createdAt = preset?.createdAt ?? fileCreated ?? fileUpdated ?? 0
+    let updatedAt = preset?.updatedAt ?? fileUpdated ?? createdAt
+    return PresetInfo(
+      name: name,
+      createdAt: createdAt,
+      updatedAt: updatedAt
+    )
+  }
+
+  func revealPreset(name: String) {
+    let url = ProfileFileManager.shared.fileURL(name: "\(name).json", type: .preset)
+    NSWorkspace.shared.activateFileViewerSelecting([url])
   }
 
   func deletePreset(name: String) {
