@@ -16,6 +16,11 @@ final class AudioEngine {
   private var isRunning = false
   private var deviceListenerInstalled = false
   private var deviceListChangedListenerInstalled = false
+  private var rateListenerInstalled = false
+  private var rateListenerDeviceID: AudioObjectID = kAudioObjectUnknown
+  private var streamFormatListenerInstalled = false
+  private var streamFormatListenerDeviceID: AudioObjectID = kAudioObjectUnknown
+  private var isRebuildingPipeline = false
   var onOutputDeviceChanged: (() -> Void)?
 
   var processingEnabled = true
@@ -77,6 +82,7 @@ final class AudioEngine {
 
     isRunning = true
     installDeviceListListener()
+    installOutputFormatListeners()
     logger.info(
       "Audio engine started. Output=\(outputDeviceID) DSP=\(processingEnabled)"
     )
@@ -85,6 +91,7 @@ final class AudioEngine {
   func stop() {
     guard isRunning else { return }
 
+    removeOutputFormatListeners()
     removeDeviceListListener()
     teardownPipeline()
 
@@ -133,7 +140,9 @@ final class AudioEngine {
     let desc = CATapDescription(
       __stereoGlobalTapButExcludeProcesses: [NSNumber(value: processObjID)]
     )
-    desc.muteBehavior = .muted
+    let sampleRate = getSampleRate(for: outputDeviceID)
+    let compatibilityMode = isBluetoothCallProfileRate(sampleRate)
+    desc.muteBehavior = compatibilityMode ? .unmuted : .muted
     desc.isPrivate = true
     desc.name = "ViPER4Mac Tap"
 
@@ -146,7 +155,9 @@ final class AudioEngine {
       return false
     }
     tapID = newTapID
-    logger.info("Process tap created: \(tapID) uuid=\(desc.uuid.uuidString)")
+    logger.info(
+      "Process tap created: \(tapID) uuid=\(desc.uuid.uuidString) mute=\(desc.muteBehavior.rawValue)"
+    )
     return true
   }
 
@@ -219,6 +230,7 @@ final class AudioEngine {
     var procID: AudioDeviceIOProcID?
 
     let ch = Int(channelCount)
+    let compatibilityMode = isBluetoothCallProfileRate(getSampleRate(for: outputDeviceID))
 
     let status = AudioDeviceCreateIOProcIDWithBlock(
       &procID,
@@ -248,6 +260,14 @@ final class AudioEngine {
       let copyBytes = min(inBytes, outBytes)
 
       memcpy(outData, inData, copyBytes)
+
+      if compatibilityMode {
+        memset(outData, 0, outBytes)
+        if self.callbackCount % 5000 == 1 {
+          logger.debug("IOPROC: compatibility mode, original output unmuted")
+        }
+        return
+      }
 
       let frameCount = copyBytes / (MemoryLayout<Float>.size * ch)
       let sampleCount = frameCount * ch
@@ -374,6 +394,152 @@ final class AudioEngine {
     }
   }
 
+  private func installOutputFormatListeners() {
+    guard outputDeviceID != kAudioObjectUnknown else { return }
+    if rateListenerInstalled || streamFormatListenerInstalled {
+      return
+    }
+
+    let selfPtr = Unmanaged.passUnretained(self).toOpaque()
+    var rateAddr = AudioObjectPropertyAddress(
+      mSelector: kAudioDevicePropertyNominalSampleRate,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain
+    )
+    let rateStatus = AudioObjectAddPropertyListener(
+      outputDeviceID, &rateAddr, engineRateChangedCallback, selfPtr
+    )
+    if rateStatus == noErr {
+      rateListenerInstalled = true
+      rateListenerDeviceID = outputDeviceID
+    } else {
+      logger.error(
+        "Failed to install rate listener on \(outputDeviceID): \(rateStatus)"
+      )
+    }
+
+    var streamFormatAddr = AudioObjectPropertyAddress(
+      mSelector: kAudioDevicePropertyStreamFormat,
+      mScope: kAudioObjectPropertyScopeOutput,
+      mElement: kAudioObjectPropertyElementMain
+    )
+    let streamFormatStatus = AudioObjectAddPropertyListener(
+      outputDeviceID, &streamFormatAddr, engineStreamChangedCallback, selfPtr
+    )
+    if streamFormatStatus == noErr {
+      streamFormatListenerInstalled = true
+      streamFormatListenerDeviceID = outputDeviceID
+    } else {
+      logger.error(
+        "Failed to install stream-format listener on \(outputDeviceID): \(streamFormatStatus)"
+      )
+    }
+  }
+
+  private func removeOutputFormatListeners() {
+    let selfPtr = Unmanaged.passUnretained(self).toOpaque()
+
+    if rateListenerInstalled {
+      var addr = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyNominalSampleRate,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+      )
+      AudioObjectRemovePropertyListener(
+        rateListenerDeviceID, &addr, engineRateChangedCallback, selfPtr
+      )
+      rateListenerInstalled = false
+      rateListenerDeviceID = kAudioObjectUnknown
+    }
+
+    if streamFormatListenerInstalled {
+      var addr = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyStreamFormat,
+        mScope: kAudioObjectPropertyScopeOutput,
+        mElement: kAudioObjectPropertyElementMain
+      )
+      AudioObjectRemovePropertyListener(
+        streamFormatListenerDeviceID, &addr, engineStreamChangedCallback, selfPtr
+      )
+      streamFormatListenerInstalled = false
+      streamFormatListenerDeviceID = kAudioObjectUnknown
+    }
+  }
+
+  func handleRateChanged() {
+    guard isRunning else { return }
+    guard outputDeviceID != kAudioObjectUnknown else { return }
+
+    let newRate = getSampleRate(for: outputDeviceID)
+    let oldRate = Float64(viperBridge.getSamplingRate())
+    if newRate == oldRate {
+      return
+    }
+
+    viperBridge.setSamplingRate(UInt32(newRate))
+    logger.info(
+      "Sample rate changed on \(getDeviceName(outputDeviceID)): \(oldRate) -> \(newRate)"
+    )
+    rebuildPipelineForCurrentOutput(reason: "sample rate changed")
+  }
+
+  func handleStreamChanged() {
+    guard isRunning else { return }
+    rebuildPipelineForCurrentOutput(reason: "stream format changed")
+  }
+
+  private func rebuildPipelineForCurrentOutput(reason: String) {
+    guard !isRebuildingPipeline else { return }
+    guard outputDeviceID != kAudioObjectUnknown else { return }
+
+    isRebuildingPipeline = true
+    defer { isRebuildingPipeline = false }
+
+    let deviceName = getDeviceName(outputDeviceID)
+    let sampleRate = getSampleRate(for: outputDeviceID)
+    logger.info("Rebuilding output pipeline for \(deviceName): \(reason), rate=\(sampleRate)")
+
+    removeOutputFormatListeners()
+    teardownPipeline()
+
+    viperBridge.setSamplingRate(UInt32(sampleRate))
+
+    guard createTap() else {
+      logger.error("Failed to recreate tap after \(reason)")
+      installOutputFormatListeners()
+      return
+    }
+
+    guard createAggregateDevice() else {
+      logger.error("Failed to recreate aggregate device after \(reason)")
+      destroyTap()
+      installOutputFormatListeners()
+      return
+    }
+
+    guard createIOProc() else {
+      logger.error("Failed to recreate IOProc after \(reason)")
+      destroyAggregateDevice()
+      destroyTap()
+      installOutputFormatListeners()
+      return
+    }
+
+    let status = AudioDeviceStart(aggregateDeviceID, ioProcID!)
+    if status != noErr {
+      logger.error("Failed to restart aggregate device after \(reason): \(status)")
+      destroyIOProc()
+      destroyAggregateDevice()
+      destroyTap()
+      installOutputFormatListeners()
+      return
+    }
+
+    callbackCount = 0
+    installOutputFormatListeners()
+    onOutputDeviceChanged?()
+  }
+
   func handleDefaultDeviceChanged() {
     guard isRunning else { return }
     let newDefault = getDefaultOutputDevice()
@@ -427,6 +593,7 @@ final class AudioEngine {
     let newName = getDeviceName(newDevice)
     logger.info("Switching output: \(oldName) -> \(newName)")
 
+    removeOutputFormatListeners()
     teardownPipeline()
 
     outputDeviceID = newDevice
@@ -436,12 +603,14 @@ final class AudioEngine {
 
     guard createTap() else {
       logger.error("Failed to create tap for new device")
+      installOutputFormatListeners()
       return
     }
 
     guard createAggregateDevice() else {
       logger.error("Failed to create aggregate device for new device")
       destroyTap()
+      installOutputFormatListeners()
       return
     }
 
@@ -449,6 +618,7 @@ final class AudioEngine {
       logger.error("Failed to create IOProc for new device")
       destroyAggregateDevice()
       destroyTap()
+      installOutputFormatListeners()
       return
     }
 
@@ -458,10 +628,12 @@ final class AudioEngine {
       destroyIOProc()
       destroyAggregateDevice()
       destroyTap()
+      installOutputFormatListeners()
       return
     }
 
     callbackCount = 0
+    installOutputFormatListeners()
     onOutputDeviceChanged?()
     logger.info("Output re-routed to \(newName) rate=\(sampleRate)")
   }
@@ -577,6 +749,10 @@ final class AudioEngine {
     return sampleRate
   }
 
+  private func isBluetoothCallProfileRate(_ sampleRate: Float64) -> Bool {
+    sampleRate > 0 && sampleRate < 44100
+  }
+
   func getDeviceName(_ deviceID: AudioDeviceID) -> String {
     var propAddr = AudioObjectPropertyAddress(
       mSelector: kAudioObjectPropertyName,
@@ -614,6 +790,30 @@ private let engineDeviceListChangedCallback: AudioObjectPropertyListenerProc = {
 
   DispatchQueue.main.async {
     engine.handleDeviceListChanged()
+  }
+
+  return noErr
+}
+
+private let engineRateChangedCallback: AudioObjectPropertyListenerProc = {
+  _, _, _, clientData -> OSStatus in
+  guard let clientData else { return noErr }
+  let engine = Unmanaged<AudioEngine>.fromOpaque(clientData).takeUnretainedValue()
+
+  DispatchQueue.main.async {
+    engine.handleRateChanged()
+  }
+
+  return noErr
+}
+
+private let engineStreamChangedCallback: AudioObjectPropertyListenerProc = {
+  _, _, _, clientData -> OSStatus in
+  guard let clientData else { return noErr }
+  let engine = Unmanaged<AudioEngine>.fromOpaque(clientData).takeUnretainedValue()
+
+  DispatchQueue.main.async {
+    engine.handleStreamChanged()
   }
 
   return noErr
