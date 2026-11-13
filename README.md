@@ -81,6 +81,27 @@ User data lives in `~/Library/Application Support/ViPER4Mac/`. You can import an
 
 The app supports Launch at Login and remembers all settings between sessions.
 
+Presets use the **v2 grouped-JSON format** (`schemaVersion: 2.1`) shared with ViPER4Android and
+ViPER4Windows — a preset saved on one platform loads identically on the others.
+
+> v2.1 stores the raw semantic values that send to the DSP
+
+```json
+{
+  "schemaVersion": 2.1,
+  "name": "My Preset",
+  "equalizer": { "enable": true, "bandCount": 10, "bands": [3.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0], "presetId": null },
+  "dynamicEq": { "enable": false, "bandCount": 4, "freqs": [...], "gains": [...] },
+  "ddc": { "enable": false, "device": "" }
+}
+```
+
+Use the following command to convert v1 preset to v2
+
+```bash
+uv run --no-project python tools/convert_preset.py --out preset.v2.1.json preset.json
+```
+
 ## Uninstall
 
 ```bash
