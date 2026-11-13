@@ -6,6 +6,7 @@ BUILD_DIR  := build/$(CONFIG)
 APP_NAME   := ViPER4Mac.app
 APP_SRC    := $(BUILD_DIR)/$(APP_NAME)
 APP_DST    := /Applications/$(APP_NAME)
+PREFS      := $(HOME)/Library/Preferences/com.viper4mac.app
 
 VERSION            := 1.1.0
 DSP_VERSION_CODE   := 20260526
@@ -33,9 +34,9 @@ install: build
 
 uninstall:
 	@echo "Uninstalling ViPER4Mac..."
-	-osascript -e 'tell application "ViPER4Mac" to quit' 2>/dev/null
-	@sleep 1
-	-sudo rm -rf $(APP_DST)
+	@if pgrep -x ViPER4Mac >/dev/null; then osascript -e 'tell application "ViPER4Mac" to quit' && sleep 1; fi
+	sudo rm -rf $(APP_DST)
+	@if defaults read "$(PREFS)" >/dev/null 2>&1; then defaults delete "$(PREFS)"; fi
 	@echo "Done."
 
 clean:

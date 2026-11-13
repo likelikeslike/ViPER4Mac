@@ -89,6 +89,7 @@ make uninstall
 osascript -e 'tell application "ViPER4Mac" to quit'
 sleep 1
 sudo rm -rf /Applications/ViPER4Mac.app
+defaults delete ~/Library/Preferences/com.viper4mac.app
 rm -rf ~/Library/Application\ Support/ViPER4Mac
 rm -rf ~/Library/Logs/ViPER4Mac
 ```
