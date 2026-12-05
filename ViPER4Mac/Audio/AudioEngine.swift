@@ -246,9 +246,12 @@ final class AudioEngine {
       )
       let outABL = UnsafeMutableAudioBufferListPointer(outOutputData)
 
-      // The device's capture stream comes before the process tap.
-      // `.first` could read the silent mic instead of the tap, causing
-      // silence when the tap is muted. The tap is always the last stream.
+      for buffer in outABL {
+        if let data = buffer.mData {
+          memset(data, 0, Int(buffer.mDataByteSize))
+        }
+      }
+
       guard let inBuf = inABL.last,
             let outBuf = outABL.first,
             let inData = inBuf.mData,
@@ -259,25 +262,24 @@ final class AudioEngine {
       let inBytes = Int(inBuf.mDataByteSize)
       let copyBytes = min(inBytes, outBytes)
 
-      memcpy(outData, inData, copyBytes)
-
       if compatibilityMode {
-        memset(outData, 0, outBytes)
         if self.callbackCount % 5000 == 1 {
           logger.debug("IOPROC: compatibility mode, original output unmuted")
         }
         return
       }
 
-      let frameCount = copyBytes / (MemoryLayout<Float>.size * ch)
+      memcpy(outData, inData, copyBytes)
+
+      let frameCount = outBytes / (MemoryLayout<Float>.size * ch)
+      guard frameCount > 0 else { return }
       let sampleCount = frameCount * ch
       let floatPtr = outData.assumingMemoryBound(to: Float.self)
 
       var maxSample: Float = 0.0
       vDSP_maxmgv(floatPtr, 1, &maxSample, vDSP_Length(sampleCount))
 
-      let hasAudio = maxSample > 1e-6
-      if self.processingEnabled && hasAudio {
+      if self.processingEnabled {
         self.viperBridge.processAudio(floatPtr, frameCount: UInt32(frameCount))
       }
 
